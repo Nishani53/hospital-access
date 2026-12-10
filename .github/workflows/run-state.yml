@@ -1,0 +1,160 @@
+# Daily pipeline: process the next state in config/states.yml, publish its outputs as a
+# GitHub Release, update progress/status.json, then rebuild the website.
+#
+# Runs on the free standard runner (public repo). One state per day, as planned.
+name: Run next state
+
+on:
+  schedule:
+    - cron: "17 7 * * *"          # every day at 07:17 UTC (about 2-3 am US Eastern)
+  workflow_dispatch:
+    inputs:
+      state:
+        description: "State id to run (blank = next in queue), e.g. michigan"
+        required: false
+        default: ""
+      refresh_hospitals:
+        description: "Re-download and re-geocode the national hospital list"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write        # commit progress, create releases
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pipeline
+  cancel-in-progress: false
+
+jobs:
+  compute:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    outputs:
+      state: ${{ steps.pick.outputs.state }}
+      complete: ${{ steps.times.outputs.complete }}
+    steps:
+      - name: Record start time
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Python packages and osmium
+        run: |
+          pip install -r requirements.txt
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+
+      - name: Pick state
+        id: pick
+        run: python -m pipeline.queue next --state "${{ inputs.state }}"
+
+      - name: Nothing to do
+        if: steps.pick.outputs.state == ''
+        run: echo "All queued states are done. Add states to config/states.yml to continue."
+
+      - name: Free disk space on the runner
+        if: steps.pick.outputs.state != ''
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+
+      - name: Restore work in progress (from an earlier, unfinished run)
+        if: steps.pick.outputs.state != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            work/${{ steps.pick.outputs.state }}/times_chunks
+            work/${{ steps.pick.outputs.state }}/*.parquet
+            work/${{ steps.pick.outputs.state }}/*.json
+            work/${{ steps.pick.outputs.state }}/*.geojson
+          key: wip-${{ steps.pick.outputs.state }}-${{ github.run_id }}
+          restore-keys: wip-${{ steps.pick.outputs.state }}-
+
+      - name: 1. Hospital list (CMS + Census geocoder)
+        if: steps.pick.outputs.state != ''
+        run: python -m pipeline.hospitals ${{ inputs.refresh_hospitals && '--force' || '' }}
+
+      - name: 2. Road network (OpenStreetMap, state + buffer)
+        if: steps.pick.outputs.state != ''
+        run: python -m pipeline.network --state "${{ steps.pick.outputs.state }}"
+
+      - name: 3. Grid of road cells + population
+        if: steps.pick.outputs.state != ''
+        run: python -m pipeline.grid --state "${{ steps.pick.outputs.state }}"
+
+      - name: 4. Build and start OSRM
+        if: steps.pick.outputs.state != ''
+        run: bash pipeline/osrm.sh "${{ steps.pick.outputs.state }}" all
+
+      - name: 5. Travel times
+        id: times
+        if: steps.pick.outputs.state != ''
+        run: |
+          S="${{ steps.pick.outputs.state }}"
+          BUDGET=$(python -c "import yaml;print(yaml.safe_load(open('config/settings.yml'))['job_budget_min'])")
+          # stop starting new work 40 min before the budget, leaving time for outputs and upload
+          DEADLINE=$(( JOB_START + (BUDGET - 40) * 60 ))
+          python -m pipeline.times --state "$S" --deadline "$DEADLINE"
+          python -c "import json;print('complete='+str(json.load(open('work/$S/times_status.json'))['complete']).lower())" >> "$GITHUB_OUTPUT"
+
+      - name: Save work in progress
+        if: always() && steps.pick.outputs.state != ''
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            work/${{ steps.pick.outputs.state }}/times_chunks
+            work/${{ steps.pick.outputs.state }}/*.parquet
+            work/${{ steps.pick.outputs.state }}/*.json
+            work/${{ steps.pick.outputs.state }}/*.geojson
+          key: wip-${{ steps.pick.outputs.state }}-${{ github.run_id }}
+
+      - name: 6. Service areas and statistics
+        if: steps.times.outputs.complete == 'true'
+        run: python -m pipeline.outputs --state "${{ steps.pick.outputs.state }}"
+
+      - name: Publish outputs as a GitHub Release
+        if: steps.times.outputs.complete == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          S="${{ steps.pick.outputs.state }}"
+          V=$(python -c "import yaml;print(yaml.safe_load(open('config/settings.yml'))['version'])")
+          TAG="data-$S-$V"
+          D="work/$S"
+          cp "$D/osrm/image.txt" "$D/osrm_image.txt" || true
+          tar -czf "$D/run_metadata.tar.gz" -C "$D" $(cd "$D" && ls *_meta.json times_status.json hospital_snap.json osrm_image.txt 2>/dev/null)
+          NOTES="Drive-time service areas for $S ($V). Built from OpenStreetMap (ODbL), CMS Hospital General Information and 2020 Census blocks. See README and docs/METHODS.md."
+          gh release delete "$TAG" -y --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" --title "$S $V" --notes "$NOTES" \
+            "$D/times.parquet" "$D/cells.parquet" "$D/service_areas.gpkg" \
+            "$D/hospital_band_stats.csv" "$D/state_summary.json" "$D/hospitals_$S.csv" \
+            "$D/cells_not_snapped.parquet" "$D/run_metadata.tar.gz"
+
+      - name: Update progress
+        if: always() && steps.pick.outputs.state != ''
+        run: |
+          S="${{ steps.pick.outputs.state }}"
+          if [ "${{ steps.times.outputs.complete }}" = "true" ] && [ "${{ job.status }}" = "success" ]; then ST=done
+          elif [ "${{ job.status }}" = "success" ]; then ST=partial
+          else ST=failed; fi
+          python -m pipeline.queue mark --state "$S" --status "$ST"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add progress/status.json data/hospitals/ || true
+          git commit -m "Progress: $S $ST" || echo "nothing to commit"
+          git pull --rebase && git push
+
+  site:
+    needs: compute
+    if: needs.compute.outputs.complete == 'true'
+    uses: ./.github/workflows/deploy-site.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
