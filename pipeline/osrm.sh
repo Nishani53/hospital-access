@@ -29,8 +29,8 @@ run() { docker run --rm -v "$DIR:/data" "$IMG" "$@"; }
 
 if [[ "$MODE" == "prepare" || "$MODE" == "all" ]]; then
   if [[ ! -f "$DIR/region.osrm.mldgr" ]]; then
-    run osrm-extract -p /opt/car.lua /data/region.osm.pbf --threads "$THREADS"
-    rm -f "$DIR/region.osm.pbf"            # free disk; the .osrm files are all we need now
+    # 2 threads: slower but uses less memory than one thread per CPU
+    run osrm-extract -p /opt/car.lua /data/region.osm.pbf --threads 2
     run osrm-partition /data/region.osrm --threads "$THREADS"
     run osrm-customize /data/region.osrm --threads "$THREADS"
   else
