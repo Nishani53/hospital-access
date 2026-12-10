@@ -1,0 +1,63 @@
+# Rebuild and publish the website from the released state outputs.
+# Runs after a state finishes, when files in web/ change, or by hand.
+name: Deploy website
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["web/**", "pipeline/site_data.py"]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main            # includes the progress commit made by the pipeline
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Download released state outputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(python -c "import yaml;print(yaml.safe_load(open('config/settings.yml'))['version'])")
+          for S in $(python -c "import json;d=json.load(open('progress/status.json'))['states'];print(' '.join(k for k,v in d.items() if v.get('status')=='done'))"); do
+            mkdir -p "work/releases/$S"
+            gh release download "data-$S-$V" -D "work/releases/$S" --clobber \
+              -p "times.parquet" -p "service_areas.gpkg" -p "state_summary.json" -p "hospitals_$S.csv" || echo "no release for $S yet"
+          done
+
+      - name: Build site
+        run: python -m pipeline.site_data --releases work/releases
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
