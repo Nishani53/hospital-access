@@ -1,0 +1,12 @@
+{
+  "built_at": "2026-12-10T05:49:06+00:00",
+  "cms_source_url": "https://data.cms.gov/provider-data/api/1/datastore/query/xubh-q36u/0",
+  "cms_modified": "2026-10-26",
+  "rows": 5435,
+  "geocode_status": {
+    "Match": 4646,
+    "No_Match": 743,
+    "Tie": 46
+  },
+  "geocoder": "U.S. Census Geocoder batch API, benchmark Public_AR_Current"
+}
