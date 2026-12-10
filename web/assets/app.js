@@ -2,22 +2,41 @@
 (() => {
   "use strict";
 
-  // 12-step sequential blue ramp (light = short drive, dark = long drive)
-  const RAMP = ["#cce3fd", "#b6d5f8", "#9dc8f7", "#84b9f3", "#6aabf1", "#519ced",
-                "#338ced", "#257de0", "#2370cd", "#1b64be", "#1757ac", "#0f4a96"];
   const BANDS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120];
-  const colorExpr = (prop) => ["step", ["get", prop], RAMP[0],
-    ...BANDS.slice(0, -1).flatMap((b, k) => [b + 0.0001, RAMP[k + 1]])];
+
+  // Drive time to the nearest hospital: one-hue blue ramp (light = short, dark = long)
+  const BLUE = ["#cce3fd", "#b6d5f8", "#9dc8f7", "#84b9f3", "#6aabf1", "#519ced",
+                "#338ced", "#257de0", "#2370cd", "#1b64be", "#1757ac", "#0f4a96"];
+  const blueExpr = (prop) => ["step", ["get", prop], BLUE[0],
+    ...BANDS.slice(0, -1).flatMap((b, k) => [b + 0.0001, BLUE[k + 1]])];
+
+  // Overlap: number of hospitals reachable within the chosen time. One-hue orange ramp,
+  // more hospitals = darker (validated ordinal ramp).
+  const OVERLAP = [
+    { from: 1, label: "1", color: "#f6a26c" },
+    { from: 2, label: "2", color: "#f47230" },
+    { from: 3, label: "3–4", color: "#d0551a" },
+    { from: 5, label: "5–9", color: "#a8410f" },
+    { from: 10, label: "10–19", color: "#7f300b" },
+    { from: 20, label: "20+", color: "#561f06" },
+  ];
+  const INCOMPLETE = "#b8bcc4";
+  // Outline colours for selected hospitals (fixed order, never cycled; max 8)
+  const SEL_COLORS = ["#257de0", "#00b894", "#6a4ce2", "#ee7fac", "#008a17", "#f2a600", "#ec4647", "#37474f"];
+  const SEL_FILL = "#f47230";   // same light fill for every selected area: overlaps add up and get darker
+  const MAX_SEL = SEL_COLORS.length;
 
   const S = {
     status: null, hospitals: [], byId: new Map(),
-    mode: "near", t: 30, point: null, hosp: null, entry: null,
-    res: 8, lres: 4, shards: new Map(), marker: null,
+    mode: "near", view: "overlap", t: 30, point: null, entry: null,
+    sel: [], focus: null, areas: new Map(),
+    res: 8, lres: 4, shards: new Map(), marker: null, overlapLoaded: false,
   };
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmt = (n) => (n == null ? "–" : Number(n).toLocaleString("en-US"));
+  const bandIndex = (t) => BANDS.indexOf(t);
 
   // ---------- map ----------
   const map = new maplibregl.Map({
@@ -54,28 +73,28 @@
     renderStatus();
     fillTypeFilter();
     fillHospitalSearch();
-    renderLegend();
+    renderAccessLegend();
     await new Promise((ok) => (map.loaded() ? ok() : map.on("load", ok)));
     addLayers();
     readHash();
   }
 
   function addLayers() {
-    map.addSource("access", { type: "geojson", data: "data/access.geojson" });
-    map.addLayer({ id: "access-fill", type: "fill", source: "access",
-      layout: { visibility: "none" },
-      paint: { "fill-color": colorExpr("t"), "fill-opacity": 0.65 } });
+    const empty = { type: "FeatureCollection", features: [] };
 
-    map.addSource("area", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-    // Bands are drawn largest first, so each smaller band covers the larger ones like rings.
-    map.addLayer({ id: "area-fill", type: "fill", source: "area",
-      paint: { "fill-color": colorExpr("band_min"), "fill-opacity": 0.75 } });
-    map.addLayer({ id: "area-line", type: "line", source: "area",
-      paint: { "line-color": "#ffffff", "line-width": 0.8 } });
-    // strong outline of the selected band, so the service area stands out on any background
-    map.addLayer({ id: "area-edge", type: "line", source: "area",
-      filter: ["==", ["get", "band_min"], 30],
-      paint: { "line-color": "#0b3d7a", "line-width": ["interpolate", ["linear"], ["zoom"], 6, 2, 12, 3.5] } });
+    map.addSource("access", { type: "geojson", data: "data/access.geojson" });
+    map.addLayer({ id: "access-fill", type: "fill", source: "access", layout: { visibility: "none" },
+      paint: { "fill-color": blueExpr("t"), "fill-opacity": 0.65 } });
+
+    map.addSource("overlap", { type: "geojson", data: empty });
+    map.addLayer({ id: "overlap-fill", type: "fill", source: "overlap", layout: { visibility: "none" },
+      paint: { "fill-color": "#000", "fill-opacity": 0.7 } });
+
+    map.addSource("sel", { type: "geojson", data: empty });
+    map.addLayer({ id: "sel-fill", type: "fill", source: "sel",
+      paint: { "fill-color": SEL_FILL, "fill-opacity": 0.35 } });
+    map.addLayer({ id: "sel-line", type: "line", source: "sel",
+      paint: { "line-color": ["get", "col"], "line-width": ["interpolate", ["linear"], ["zoom"], 6, 2, 12, 3.5] } });
 
     map.addSource("hosp", { type: "geojson", data: {
       type: "FeatureCollection",
@@ -85,8 +104,10 @@
     map.addLayer({ id: "hosp-pt", type: "circle", source: "hosp",
       paint: {
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 5, 3.5, 10, 7, 14, 9],
-        "circle-color": ["case", ["boolean", ["feature-state", "hit"], false], "#c62828",
-          ["boolean", ["feature-state", "sel"], false], "#c62828", "#37474f"],
+        "circle-color": ["case",
+          ["boolean", ["feature-state", "hit"], false], "#c62828",
+          ["!=", ["feature-state", "sel"], null], ["to-color", ["feature-state", "sel"]],
+          "#37474f"],
         "circle-opacity": ["case", ["boolean", ["feature-state", "dim"], false], 0.25, 1],
         "circle-stroke-color": "#ffffff", "circle-stroke-width": 2 } });
     map.addLayer({ id: "hosp-label", type: "symbol", source: "hosp", minzoom: 9,
@@ -97,17 +118,34 @@
     map.on("mouseenter", "hosp-pt", (e) => {
       map.getCanvas().style.cursor = "pointer";
       const h = S.byId.get(e.features[0].properties.id);
-      popup.setLngLat([h.lon, h.lat]).setHTML(`<strong>${esc(h.name)}</strong><br>${esc(h.city)}, ${esc(h.state)} · ${esc(h.type || "")}${h.er ? " · ER" : ""}`).addTo(map);
+      popup.setLngLat([h.lon, h.lat]).setHTML(`<strong>${esc(h.name)}</strong><br>${esc(h.city)}, ${esc(h.state)} · ${esc(h.type || "")}${h.er ? " · ER" : ""}<br><em>Click to show its service area</em>`).addTo(map);
     });
     map.on("mouseleave", "hosp-pt", () => { map.getCanvas().style.cursor = ""; popup.remove(); });
-    map.on("click", "hosp-pt", (e) => { e.preventDefault(); setMode("hosp"); selectHospital(e.features[0].properties.id, true); });
+
+    // hover on the overlap layer: how many hospitals here
+    const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 6, className: "tip" });
+    map.on("mousemove", "overlap-fill", (e) => {
+      if (map.queryRenderedFeatures(e.point, { layers: ["hosp-pt"] }).length) return;
+      const p = e.features[0].properties, k = bandIndex(S.t);
+      const n = p[(useER() ? "e" : "a") + k];
+      const incomplete = p.cu < S.t;
+      tip.setLngLat(e.lngLat).setHTML(`<strong>${n}</strong> ${useER() ? "hospital" + (n === 1 ? "" : "s") + " with an ER" : "hospital" + (n === 1 ? "" : "s")} within ${S.t} min`
+        + (incomplete ? `<br><span class="muted">May be more: a neighbouring state is not processed yet</span>` : "")).addTo(map);
+    });
+    map.on("mouseleave", "overlap-fill", () => tip.remove());
+
+    map.on("click", "hosp-pt", (e) => {
+      e.preventDefault();
+      setMode("hosp");
+      addHospital(e.features[0].properties.id, true);
+    });
     map.on("click", (e) => {
       if (e.defaultPrevented) return;
       if (S.mode === "near") setPoint(e.lngLat.lat, e.lngLat.lng, false);
     });
   }
 
-  // ---------- status, legend, filters ----------
+  // ---------- status, legends, filters ----------
   function renderStatus() {
     const done = S.status.states.filter((s) => s.status === "done");
     const when = S.status.built_at ? new Date(S.status.built_at).toLocaleDateString("en-US", { dateStyle: "medium" }) : "";
@@ -116,9 +154,25 @@
       : "No state has finished processing yet.";
   }
 
-  function renderLegend() {
-    $("legend").innerHTML = RAMP.map((c, k) => `<div style="background:${c}" title="${BANDS[k] - 10}–${BANDS[k]} min"></div>`).join("")
+  function renderAccessLegend() {
+    $("legend").innerHTML = BLUE.map((c, k) => `<div style="background:${c}" title="${BANDS[k] - 10}–${BANDS[k]} min"></div>`).join("")
       + "<span><b>0–10 min</b><b>110–120 min</b></span>";
+  }
+
+  function renderHospLegend() {
+    const box = $("hosp-legend");
+    if (S.view === "overlap") {
+      box.innerHTML = `<div class="lg-title">Hospitals reachable within ${S.t} min${useER() ? " (with an ER)" : ""}</div>
+        <div class="lg-row">${OVERLAP.map((o) => `<span class="lg-item"><i style="background:${o.color}"></i>${o.label}</span>`).join("")}</div>
+        <div class="lg-row"><span class="lg-item"><i style="background:${INCOMPLETE}"></i>may be more (neighbouring state not processed yet)</span></div>`;
+    } else {
+      box.innerHTML = `<div class="lg-title">Selected hospitals, ${S.t} min</div>
+        <div class="lg-row"><span class="lg-item"><i style="background:${SEL_FILL};opacity:.35"></i>1 area</span>
+        <span class="lg-item"><i style="background:${SEL_FILL};opacity:.58"></i>2 overlap</span>
+        <span class="lg-item"><i style="background:${SEL_FILL};opacity:.73"></i>3 overlap</span>
+        <span class="lg-item"><i style="background:${SEL_FILL};opacity:.82"></i>4+</span></div>
+        <div class="hint">The more areas overlap, the darker the shading. Outline colours match the list.</div>`;
+    }
   }
 
   function fillTypeFilter() {
@@ -132,8 +186,9 @@
   }
 
   const passes = (h) => (!$("f-er").checked || h.er) && (!$("f-type").value || h.type === $("f-type").value);
+  const useER = () => $("o-er").checked;
 
-  // ---------- lookup ----------
+  // ---------- lookup (near me) ----------
   async function shard(parent) {
     if (!S.shards.has(parent)) {
       S.shards.set(parent, fetch(`data/lookup/${parent}.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
@@ -147,16 +202,15 @@
     if (own[cell]) return own[cell];
     // the exact hexagon may have no road (lake, forest): use the nearest hexagon that has one
     for (let k = 1; k <= 2; k++) {
-      for (const c of h3.gridRingUnsafe ? safeRing(cell, k) : h3.gridDisk(cell, k)) {
+      for (const c of ring(cell, k)) {
         const sh = await shard(h3.cellToParent(c, S.lres));
         if (sh[c]) return sh[c];
       }
     }
     return null;
   }
-  function safeRing(c, k) { try { return h3.gridRingUnsafe(c, k); } catch { return h3.gridDisk(c, k); } }
+  function ring(c, k) { try { return h3.gridRingUnsafe(c, k); } catch { return h3.gridDisk(c, k); } }
 
-  // ---------- mode: near me ----------
   async function setPoint(lat, lon, fly) {
     S.point = { lat, lon };
     if (!S.marker) S.marker = new maplibregl.Marker({ color: "#c62828" });
@@ -168,13 +222,27 @@
     writeHash();
   }
 
-  function clearStates() {
-    S.hospitals.forEach((h) => map.setFeatureState({ source: "hosp", id: h.i }, { hit: false, dim: false, sel: false }));
+  function paintHospitals() {
+    const selCol = new Map(S.sel.map((s) => [s.h.i, s.col]));
+    let hit = null;
+    if (S.mode === "near" && S.entry) {
+      hit = new Set();
+      for (let k = 1; k < S.entry.length; k += 2) {
+        const h = S.hospitals[S.entry[k]];
+        if (S.entry[k + 1] <= S.t && passes(h)) hit.add(h.i);
+      }
+    }
+    S.hospitals.forEach((h) => map.setFeatureState({ source: "hosp", id: h.i }, {
+      hit: S.mode === "near" && hit ? hit.has(h.i) : false,
+      dim: S.mode === "near" && hit ? !hit.has(h.i) : false,
+      sel: S.mode === "hosp" ? (selCol.get(h.i) || null) : null,
+    }));
   }
 
   function renderNear() {
-    if (!S.point || !map.getSource("hosp")) return;
-    clearStates();
+    if (!map.getSource("hosp")) return;
+    paintHospitals();
+    if (!S.point) return;
     const list = $("near-list"), msg = $("near-msg");
     list.innerHTML = "";
     msg.className = "msg";
@@ -189,9 +257,6 @@
       const h = S.hospitals[S.entry[k]], m = S.entry[k + 1];
       if (m <= S.t && passes(h)) rows.push([h, m]);
     }
-    const hit = new Set(rows.map((r) => r[0].i));
-    S.hospitals.forEach((h) => map.setFeatureState({ source: "hosp", id: h.i }, { hit: hit.has(h.i), dim: !hit.has(h.i) }));
-
     let text = `${rows.length} hospital${rows.length === 1 ? "" : "s"} within ${S.t} minutes.`;
     if (cu < S.t) {
       msg.className = "msg warn";
@@ -212,40 +277,105 @@
       </li>`).join("");
     list.querySelectorAll("li").forEach((li) => li.addEventListener("click", (e) => {
       if (e.target.closest("a")) return;
-      setMode("hosp"); selectHospital(li.dataset.id, true);
+      setMode("hosp"); addHospital(li.dataset.id, true);
     }));
   }
 
-  // ---------- mode: hospital ----------
-  async function selectHospital(id, fit) {
+  // ---------- service areas: overlap of all hospitals ----------
+  async function loadOverlap() {
+    if (S.overlapLoaded) return;
+    S.overlapLoaded = true;
+    let d;
+    try { d = await getJSON("data/overlap.json"); } catch { d = { cells: [] }; }
+    const features = d.cells.map((c, j) => {
+      const props = { cu: d.cu[j] };
+      d.all[j].forEach((v, k) => { props["a" + k] = v; });
+      d.er[j].forEach((v, k) => { props["e" + k] = v; });
+      const ring = h3.cellToBoundary(c, true);   // [lng, lat], closed
+      return { type: "Feature", geometry: { type: "Polygon", coordinates: [ring] }, properties: props };
+    });
+    map.getSource("overlap").setData({ type: "FeatureCollection", features });
+  }
+
+  function paintOverlap() {
+    const key = (useER() ? "e" : "a") + bandIndex(S.t);
+    const n = ["get", key];
+    const steps = ["step", n, "rgba(0,0,0,0)", ...OVERLAP.flatMap((o) => [o.from, o.color])];
+    map.setPaintProperty("overlap-fill", "fill-color",
+      ["case", ["all", ["<", ["get", "cu"], S.t], [">", n, 0]], INCOMPLETE, steps]);
+  }
+
+  // ---------- service areas: selected hospitals ----------
+  async function areaFC(id) {
+    if (!S.areas.has(id)) {
+      S.areas.set(id, getJSON(`data/areas/${encodeURIComponent(id)}.json`).catch(() => ({ type: "FeatureCollection", features: [] })));
+    }
+    return S.areas.get(id);
+  }
+
+  async function addHospital(id, fit) {
     const h = S.byId.get(id);
     if (!h) return;
-    S.hosp = { h, fc: null };
-    clearStates();
-    map.setFeatureState({ source: "hosp", id: h.i }, { sel: true });
-    $("hosp-search").value = `${h.name} — ${h.city}, ${h.state}`;
-    try { S.hosp.fc = await getJSON(`data/areas/${encodeURIComponent(id)}.json`); }
-    catch { S.hosp.fc = { type: "FeatureCollection", features: [] }; }
-    renderHosp(fit);
+    if (!S.sel.some((s) => s.h.id === id)) {
+      if (S.sel.length >= MAX_SEL) S.sel.shift();
+      const used = new Set(S.sel.map((s) => s.col));
+      S.sel.push({ h, col: SEL_COLORS.find((c) => !used.has(c)), fc: null });
+    }
+    S.focus = id;
+    setView("selected");
+    const s = S.sel.find((x) => x.h.id === id);
+    s.fc = await areaFC(id);
+    renderSelected(fit ? id : null);
+  }
+
+  function removeHospital(id) {
+    S.sel = S.sel.filter((s) => s.h.id !== id);
+    if (S.focus === id) S.focus = S.sel.length ? S.sel[S.sel.length - 1].h.id : null;
+    renderSelected(null);
+  }
+
+  function bandFeature(fc, t) {
+    return fc ? fc.features.find((f) => f.properties.band_min === t) : null;
+  }
+
+  function renderSelected(fitId) {
+    if (!map.getSource("sel")) return;
+    const feats = [];
+    S.sel.forEach((s) => {
+      const f = bandFeature(s.fc, S.t);
+      if (f) feats.push({ ...f, properties: { ...f.properties, col: s.col } });
+    });
+    map.getSource("sel").setData({ type: "FeatureCollection", features: S.view === "selected" ? feats : [] });
+    paintHospitals();
+
+    $("sel-list").innerHTML = S.sel.length ? S.sel.map((s) => {
+      const p = bandFeature(s.fc, S.t)?.properties;
+      return `<li data-id="${esc(s.h.id)}" class="${s.h.id === S.focus ? "focus" : ""}">
+        <i class="sw" style="border-color:${s.col}"></i>
+        <span class="nm">${esc(s.h.name)}<small>${esc(s.h.city)}${p ? ` · ${fmt(p.residents_in_state)} residents within ${S.t} min` : ""}</small></span>
+        <button class="x" title="Remove" aria-label="Remove ${esc(s.h.name)}">×</button></li>`;
+    }).join("") : `<li class="empty">No hospital selected. Click hospitals on the map, or search above. You can add up to ${MAX_SEL}.</li>`;
+    $("sel-list").querySelectorAll("li[data-id]").forEach((li) => {
+      li.querySelector(".x").addEventListener("click", (e) => { e.stopPropagation(); removeHospital(li.dataset.id); });
+      li.addEventListener("click", () => { S.focus = li.dataset.id; renderSelected(li.dataset.id); });
+    });
+    $("sel-clear").hidden = S.sel.length === 0;
+    renderFocusCard();
+
+    if (fitId) {
+      const s = S.sel.find((x) => x.h.id === fitId);
+      const f = s && bandFeature(s.fc, S.t);
+      if (f) map.fitBounds(bbox(f), { padding: 40, maxZoom: 11, duration: 600 });
+      else if (s) map.flyTo({ center: [s.h.lon, s.h.lat], zoom: 9 });
+    }
     writeHash();
   }
 
-  function renderHosp(fit) {
-    const src = map.getSource("area");
-    if (!src) return;
-    if (S.mode !== "hosp" || !S.hosp) {
-      src.setData({ type: "FeatureCollection", features: [] });
-      map.setPaintProperty("access-fill", "fill-opacity", 0.65);
-      return;
-    }
-    const { h, fc } = S.hosp;
-    const shown = fc.features.filter((f) => f.properties.band_min <= S.t)
-      .sort((a, b) => b.properties.band_min - a.properties.band_min);
-    src.setData({ type: "FeatureCollection", features: shown });
-    map.setFilter("area-edge", ["==", ["get", "band_min"], S.t]);
-    // fade the overview layer while a service area is on screen
-    map.setPaintProperty("access-fill", "fill-opacity", shown.length ? 0.25 : 0.65);
-    const byBand = new Map(fc.features.map((f) => [f.properties.band_min, f.properties]));
+  function renderFocusCard() {
+    const s = S.sel.find((x) => x.h.id === S.focus);
+    if (!s || S.view !== "selected") { $("hosp-card").innerHTML = ""; return; }
+    const { h, fc } = s;
+    const byBand = new Map((fc?.features || []).map((f) => [f.properties.band_min, f.properties]));
     const cur = byBand.get(S.t);
     const rows = BANDS.filter((b) => byBand.has(b)).map((b) => {
       const p = byBand.get(b);
@@ -258,7 +388,7 @@
         <div class="meta">${esc(h.address)}, ${esc(h.city)}, ${esc(h.state)} ${esc(h.zip)}<br>
           ${esc(h.type || "")}${h.er ? " · Emergency department" : " · No emergency department listed"}${h.ownership ? " · " + esc(h.ownership) : ""}</div>
         ${cur ? `<p class="msg">Within <strong>${S.t} minutes</strong>: ${fmt(Math.round(cur.area_km2))} km² and
-          <strong>${fmt(cur.residents_in_state)}</strong> ${esc(stateName(h.state))} residents. In this area, people can reach on average
+          <strong>${fmt(cur.residents_in_state)}</strong> ${esc(stateName(h.state))} residents. People in this area can reach on average
           <strong>${Number(cur.mean_hospitals_reachable).toFixed(2)}</strong> hospitals within the same time (1 = no overlap).</p>`
           : `<p class="msg">No area within ${S.t} minutes.</p>`}
         <table class="stats">
@@ -267,12 +397,6 @@
           <caption>Residents counts only people living in processed states (2020 Census). "Hospitals reachable" is the average number of hospitals a person in the band can reach within the same time, a measure of overlap and competition.</caption>
         </table>
       </div>`;
-    if (fit && shown.length) {
-      const b = bbox(shown[0]);
-      map.fitBounds(b, { padding: 40, maxZoom: 11, duration: 600 });
-    } else if (fit) {
-      map.flyTo({ center: [h.lon, h.lat], zoom: 9 });
-    }
   }
 
   function stateName(usps) {
@@ -289,43 +413,74 @@
     return [[x0, y0], [x1, y1]];
   }
 
-  // ---------- modes, controls, URL ----------
+  // ---------- modes and views ----------
+  function setView(v) {
+    S.view = v;
+    document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === v)));
+    $("view-overlap").hidden = v !== "overlap";
+    $("view-selected").hidden = v !== "selected";
+    applyLayers();
+  }
+
+  function applyLayers() {
+    if (!map.getLayer("overlap-fill")) return;
+    const showOverlap = S.mode === "hosp" && S.view === "overlap";
+    if (showOverlap) { loadOverlap(); paintOverlap(); }
+    map.setLayoutProperty("overlap-fill", "visibility", showOverlap ? "visible" : "none");
+    const showSel = S.mode === "hosp" && S.view === "selected" ? "visible" : "none";
+    map.setLayoutProperty("sel-fill", "visibility", showSel);
+    map.setLayoutProperty("sel-line", "visibility", showSel);
+    map.setPaintProperty("access-fill", "fill-opacity", S.mode === "hosp" ? 0.25 : 0.65);
+    renderHospLegend();
+    renderSelected(null);
+  }
+
   function setMode(m) {
     S.mode = m;
     document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.mode === m)));
     $("mode-near").hidden = m !== "near";
     $("mode-hosp").hidden = m !== "hosp";
     if (S.marker) (m === "near" && S.point ? S.marker.addTo(map) : S.marker.remove());
-    if (m === "near") { renderHosp(false); renderNear(); if (!S.point) clearStates(); }
-    else { clearStates(); if (S.hosp) map.setFeatureState({ source: "hosp", id: S.hosp.h.i }, { sel: true }); renderHosp(false); }
+    applyLayers();
+    if (m === "near") renderNear();
     writeHash();
   }
 
   function writeHash() {
     let h = "";
     if (S.mode === "near" && S.point) h = `near/${S.point.lat.toFixed(5)}/${S.point.lon.toFixed(5)}/${S.t}`;
-    else if (S.mode === "hosp" && S.hosp) h = `hospital/${S.hosp.h.id}/${S.t}`;
+    else if (S.mode === "hosp" && S.view === "selected" && S.sel.length) h = `hospital/${S.sel.map((s) => s.h.id).join(",")}/${S.t}`;
+    else if (S.mode === "hosp") h = `overlap/${S.t}`;
     history.replaceState(null, "", h ? `#${h}` : location.pathname);
   }
 
-  function readHash() {
+  async function readHash() {
     const p = location.hash.replace(/^#/, "").split("/");
     const t = Number(p[p.length - 1]);
     if (BANDS.includes(t)) { S.t = t; $("minutes").value = t; $("minutes-label").textContent = t; }
     if (p[0] === "near" && p.length >= 3) setPoint(Number(p[1]), Number(p[2]), true);
-    else if (p[0] === "hospital" && p[1]) { setMode("hosp"); selectHospital(p[1], true); }
+    else if (p[0] === "hospital" && p[1]) {
+      setMode("hosp");
+      const ids = p[1].split(",");
+      for (const id of ids) await addHospital(id, id === ids[ids.length - 1]);
+    } else if (p[0] === "overlap") { setMode("hosp"); setView("overlap"); }
   }
 
+  // ---------- controls ----------
   window.addEventListener("hashchange", readHash);   // shared links opened in an already-open tab
   document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+  document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => { setView(b.dataset.view); writeHash(); }));
   $("minutes").addEventListener("input", (e) => {
     S.t = Number(e.target.value);
     $("minutes-label").textContent = S.t;
-    if (S.mode === "near") renderNear(); else renderHosp(false);
+    if (S.mode === "near") renderNear();
+    else { if (S.view === "overlap") paintOverlap(); renderHospLegend(); renderSelected(null); }
     writeHash();
   });
   $("f-er").addEventListener("change", renderNear);
   $("f-type").addEventListener("change", renderNear);
+  $("o-er").addEventListener("change", () => { paintOverlap(); renderHospLegend(); });
+  $("sel-clear").addEventListener("click", () => { S.sel = []; S.focus = null; renderSelected(null); });
   $("show-access").addEventListener("change", (e) => map.setLayoutProperty("access-fill", "visibility", e.target.checked ? "visible" : "none"));
 
   $("locate").addEventListener("click", () => {
@@ -354,7 +509,7 @@
     const v = e.target.value;
     const h = S.hospitals.find((x) => `${x.name} — ${x.city}, ${x.state}` === v)
       || S.hospitals.find((x) => x.name.toLowerCase().includes(v.toLowerCase()));
-    if (h) selectHospital(h.id, true);
+    if (h) { addHospital(h.id, true); e.target.value = ""; }
   });
 
   init().catch((err) => {

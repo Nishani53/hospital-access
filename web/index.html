@@ -23,7 +23,7 @@
 
       <div class="tabs" role="tablist">
         <button role="tab" id="tab-near" aria-selected="true" data-mode="near">Hospitals near me</button>
-        <button role="tab" id="tab-hosp" aria-selected="false" data-mode="hosp">A hospital's service area</button>
+        <button role="tab" id="tab-hosp" aria-selected="false" data-mode="hosp">Service areas</button>
       </div>
 
       <section class="control">
@@ -52,13 +52,30 @@
         <ol id="near-list" class="results"></ol>
       </section>
 
-      <!-- Mode 2: hospital -->
+      <!-- Mode 2: service areas -->
       <section id="mode-hosp" class="mode" hidden>
-        <label for="hosp-search" class="sr">Find a hospital</label>
-        <input id="hosp-search" type="search" list="hosp-names" placeholder="Search a hospital by name or town">
-        <datalist id="hosp-names"></datalist>
-        <p class="hint">Or click any hospital (dot) on the map. Its service area is drawn as rings: lighter = closer, darker = farther, with a dark outline at the selected drive time.</p>
-        <div id="hosp-card"></div>
+        <div class="seg" role="group" aria-label="What to show">
+          <button type="button" data-view="overlap" aria-pressed="true">All hospitals: overlap</button>
+          <button type="button" data-view="selected" aria-pressed="false">Selected hospitals</button>
+        </div>
+
+        <div id="view-overlap">
+          <p class="hint">Each hexagon shows how many hospitals can be reached from there within the chosen drive time.
+            Darker = more hospitals overlap there. Hover a hexagon for the number; click a hospital to see its own area.</p>
+          <label class="check"><input type="checkbox" id="o-er"> Count only hospitals with an emergency department</label>
+        </div>
+
+        <div id="view-selected" hidden>
+          <label for="hosp-search" class="sr">Add a hospital</label>
+          <input id="hosp-search" type="search" list="hosp-names" placeholder="Add a hospital: search by name or town">
+          <datalist id="hosp-names"></datalist>
+          <p class="hint">Click hospitals on the map to add them. Each area is shaded lightly, so where areas overlap the shading adds up and gets darker.</p>
+          <ul id="sel-list" class="sel-list"></ul>
+          <button id="sel-clear" class="btn small" type="button" hidden>Clear all</button>
+          <div id="hosp-card"></div>
+        </div>
+
+        <div id="hosp-legend" class="hosp-legend" aria-live="polite"></div>
       </section>
 
       <section class="layers">
