@@ -5,10 +5,10 @@
   "rows": 5435,
   "geocode_status": {
     "Match": 4646,
-    "Nominatim_address": 438,
-    "No_Match": 189,
-    "Nominatim_name": 148,
-    "Tie": 12,
+    "Nominatim_address": 510,
+    "Nominatim_name": 159,
+    "No_Match": 112,
+    "Tie": 6,
     "Nominatim_text": 1,
     "Manual": 1
   },
