@@ -67,10 +67,15 @@
       paint: { "fill-color": colorExpr("t"), "fill-opacity": 0.65 } });
 
     map.addSource("area", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    // Bands are drawn largest first, so each smaller band covers the larger ones like rings.
     map.addLayer({ id: "area-fill", type: "fill", source: "area",
-      paint: { "fill-color": colorExpr("band_min"), "fill-opacity": 0.55 } });
+      paint: { "fill-color": colorExpr("band_min"), "fill-opacity": 0.75 } });
     map.addLayer({ id: "area-line", type: "line", source: "area",
-      paint: { "line-color": "#ffffff", "line-width": 1 } });
+      paint: { "line-color": "#ffffff", "line-width": 0.8 } });
+    // strong outline of the selected band, so the service area stands out on any background
+    map.addLayer({ id: "area-edge", type: "line", source: "area",
+      filter: ["==", ["get", "band_min"], 30],
+      paint: { "line-color": "#0b3d7a", "line-width": ["interpolate", ["linear"], ["zoom"], 6, 2, 12, 3.5] } });
 
     map.addSource("hosp", { type: "geojson", data: {
       type: "FeatureCollection",
@@ -228,11 +233,18 @@
   function renderHosp(fit) {
     const src = map.getSource("area");
     if (!src) return;
-    if (S.mode !== "hosp" || !S.hosp) { src.setData({ type: "FeatureCollection", features: [] }); return; }
+    if (S.mode !== "hosp" || !S.hosp) {
+      src.setData({ type: "FeatureCollection", features: [] });
+      map.setPaintProperty("access-fill", "fill-opacity", 0.65);
+      return;
+    }
     const { h, fc } = S.hosp;
     const shown = fc.features.filter((f) => f.properties.band_min <= S.t)
       .sort((a, b) => b.properties.band_min - a.properties.band_min);
     src.setData({ type: "FeatureCollection", features: shown });
+    map.setFilter("area-edge", ["==", ["get", "band_min"], S.t]);
+    // fade the overview layer while a service area is on screen
+    map.setPaintProperty("access-fill", "fill-opacity", shown.length ? 0.25 : 0.65);
     const byBand = new Map(fc.features.map((f) => [f.properties.band_min, f.properties]));
     const cur = byBand.get(S.t);
     const rows = BANDS.filter((b) => byBand.has(b)).map((b) => {
