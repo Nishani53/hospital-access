@@ -31,10 +31,10 @@ ALIASES = {
     "facility_id": ["facility_id", "provider_id", "ccn", "cms_certification_number_ccn"],
     "name": ["facility_name", "hospital_name"],
     "address": ["address", "address_line_1"],
-    "city": ["city_town", "city"],
+    "city": ["city_town", "citytown", "city"],
     "state": ["state"],
     "zip": ["zip_code", "zip"],
-    "county": ["county_parish", "county_name", "county"],
+    "county": ["county_parish", "countyparish", "county_name", "county"],
     "phone": ["telephone_number", "phone_number"],
     "hospital_type": ["hospital_type"],
     "ownership": ["hospital_ownership"],
@@ -71,12 +71,46 @@ def cms_download_url(dataset_id: str) -> tuple[str, str | None]:
     return csvs[0], meta.get("modified")
 
 
+UA = "hospital-access research pipeline (https://github.com/Nishani53/hospital-access)"
+LOCAL_CMS = HOSPITALS_CSV.parent / "cms_hospital_general_information.csv"
+
+
+def cms_via_api(dataset_id: str, page: int = 1000) -> pd.DataFrame:
+    """CMS Provider Data datastore API (JSON, paginated): the documented way to read
+    this dataset from a program."""
+    url = f"https://data.cms.gov/provider-data/api/1/datastore/query/{dataset_id}/0"
+    rows, offset, total = [], 0, None
+    while True:
+        params = {"limit": page, "offset": offset, "count": "true", "results": "true",
+                  "schema": "false", "keys": "true"}
+        r = requests.get(url, params=params, timeout=120, headers={"User-Agent": UA})
+        r.raise_for_status()
+        j = r.json()
+        batch = j.get("results", [])
+        total = j.get("count", total)
+        rows += batch
+        offset += len(batch)
+        log.info("CMS API: %s / %s rows", offset, total)
+        if not batch or (total is not None and offset >= int(total)):
+            break
+    return pd.DataFrame(rows, dtype=str)
+
+
 def load_cms(dataset_id: str) -> tuple[pd.DataFrame, str, str | None]:
     url, modified = cms_download_url(dataset_id)
-    log.info("CMS file: %s (modified %s)", url, modified)
-    resp = requests.get(url, timeout=300, headers={"User-Agent": "hospital-access research pipeline"})
-    resp.raise_for_status()
-    raw = pd.read_csv(io.BytesIO(resp.content), dtype=str, encoding_errors="replace")
+    log.info("CMS dataset file: %s (modified %s)", url, modified)
+    try:
+        raw = cms_via_api(dataset_id)
+        source = f"https://data.cms.gov/provider-data/api/1/datastore/query/{dataset_id}/0"
+    except Exception as e:  # noqa: BLE001
+        if not LOCAL_CMS.exists():
+            raise SystemExit(
+                f"Could not read the CMS hospital list through its API ({e}).\n"
+                f"Fallback: download the CSV in a web browser from https://data.cms.gov/provider-data/dataset/{dataset_id} "
+                f"and commit it to the repository as {LOCAL_CMS.relative_to(HOSPITALS_CSV.parents[2])}")
+        log.warning("CMS API failed (%s); using the committed file %s", e, LOCAL_CMS.name)
+        raw = pd.read_csv(LOCAL_CMS, dtype=str, encoding_errors="replace")
+        source = f"{LOCAL_CMS.name} (downloaded manually from data.cms.gov)"
     raw.columns = [_norm(c) for c in raw.columns]
     out = pd.DataFrame()
     for target, options in ALIASES.items():
@@ -86,7 +120,8 @@ def load_cms(dataset_id: str) -> tuple[pd.DataFrame, str, str | None]:
         raise RuntimeError(f"unexpected CMS columns: {list(raw.columns)[:20]}")
     out["zip"] = out["zip"].str[:5].str.zfill(5)
     out = out.drop_duplicates("facility_id").reset_index(drop=True)
-    return out, url, modified
+    log.info("CMS hospitals: %s rows from %s", len(out), source)
+    return out, source, modified
 
 
 def geocode_batch(df: pd.DataFrame, benchmark: str, chunk: int = 1000) -> pd.DataFrame:
