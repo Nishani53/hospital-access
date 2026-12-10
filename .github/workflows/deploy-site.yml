@@ -38,7 +38,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=$(python -c "import yaml;print(yaml.safe_load(open('config/settings.yml'))['version'])")
-          for S in $(python -c "import json;d=json.load(open('progress/status.json'))['states'];print(' '.join(k for k,v in d.items() if v.get('status')=='done'))"); do
+          # every queued state that has a published release (also while it is being re-run)
+          for S in $(python -c "import yaml;print(' '.join(s['id'] for s in yaml.safe_load(open('config/states.yml'))['queue']))"); do
             mkdir -p "work/releases/$S"
             gh release download "data-$S-$V" -D "work/releases/$S" --clobber \
               -p "times.parquet" -p "service_areas.gpkg" -p "state_summary.json" -p "hospitals_$S.csv" || echo "no release for $S yet"
