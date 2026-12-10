@@ -5,8 +5,11 @@
   "rows": 5435,
   "geocode_status": {
     "Match": 4646,
-    "No_Match": 743,
-    "Tie": 46
+    "No_Match": 510,
+    "Nominatim_address": 173,
+    "Nominatim_name": 71,
+    "Tie": 35
   },
-  "geocoder": "U.S. Census Geocoder batch API, benchmark Public_AR_Current"
+  "geocoder": "U.S. Census Geocoder batch API, benchmark Public_AR_Current",
+  "fallback_geocoder": "OpenStreetMap Nominatim (for Census No_Match), 1 request/s"
 }
