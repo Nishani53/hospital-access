@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hospital Access: drive-time service areas (Michigan pilot)</title>
+  <meta name="description" content="Which hospitals can you reach within 10 to 120 minutes of driving? Drive-time service areas for every hospital, built from open data. Michigan pilot.">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="notice" role="note">
+    <strong>Not for emergencies.</strong> If you or someone else needs urgent care, call <strong>911</strong>.
+    Drive times are estimates for normal traffic and do not show whether an emergency department is open or on diversion.
+  </div>
+
+  <div class="app">
+    <aside class="panel" aria-label="Controls and results">
+      <header class="brand">
+        <h1>Hospital Access</h1>
+        <p class="sub">Drive-time service areas for every hospital <span class="pill">Michigan pilot</span></p>
+      </header>
+
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-near" aria-selected="true" data-mode="near">Hospitals near me</button>
+        <button role="tab" id="tab-hosp" aria-selected="false" data-mode="hosp">A hospital's service area</button>
+      </div>
+
+      <section class="control">
+        <label for="minutes">One-way drive time: <strong><span id="minutes-label">30</span> min</strong></label>
+        <input id="minutes" type="range" min="10" max="120" step="10" value="30" list="ticks">
+        <datalist id="ticks"><option value="10"></option><option value="30"></option><option value="60"></option><option value="90"></option><option value="120"></option></datalist>
+        <div class="ticks"><span>10</span><span>30</span><span>60</span><span>90</span><span>120</span></div>
+      </section>
+
+      <!-- Mode 1: near me -->
+      <section id="mode-near" class="mode">
+        <div class="row">
+          <button id="locate" class="btn primary" type="button">Use my location</button>
+          <span class="or">or click the map</span>
+        </div>
+        <form id="addr-form" class="row">
+          <input id="addr" type="search" placeholder="Type an address or town" aria-label="Address">
+          <button class="btn" type="submit">Search</button>
+        </form>
+        <div class="filters">
+          <label><input type="checkbox" id="f-er"> Emergency department only</label>
+          <label for="f-type" class="sr">Hospital type</label>
+          <select id="f-type"><option value="">All hospital types</option></select>
+        </div>
+        <div id="near-msg" class="msg" aria-live="polite">Pick a place to see the hospitals you can reach.</div>
+        <ol id="near-list" class="results"></ol>
+      </section>
+
+      <!-- Mode 2: hospital -->
+      <section id="mode-hosp" class="mode" hidden>
+        <label for="hosp-search" class="sr">Find a hospital</label>
+        <input id="hosp-search" type="search" list="hosp-names" placeholder="Search a hospital by name or town">
+        <datalist id="hosp-names"></datalist>
+        <p class="hint">Or click any hospital on the map.</p>
+        <div id="hosp-card"></div>
+      </section>
+
+      <section class="layers">
+        <label><input type="checkbox" id="show-access"> Show drive time to the nearest hospital</label>
+        <div id="legend" class="legend" aria-label="Legend: drive time in minutes"></div>
+      </section>
+
+      <footer class="foot">
+        <p id="status-line">Loading…</p>
+        <p><a href="about.html">Methods, data and limitations</a> · <a href="https://github.com/Nishani53/hospital-access">Code &amp; data</a></p>
+        <p class="cite">Builds on the market-coverage framework of Khanal et al. (2026), <em>Journal of Forestry</em>,
+          <a href="https://doi.org/10.1007/s44392-026-00107-7">doi:10.1007/s44392-026-00107-7</a>.</p>
+      </footer>
+    </aside>
+
+    <main id="map" aria-label="Map"></main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/h3-js@4/dist/h3-js.umd.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

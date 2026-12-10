@@ -1,0 +1,22 @@
+# Processing queue. The daily workflow takes the first state whose status in
+# progress/status.json is not "done". For the pilot, only Michigan is queued.
+# To expand later, add states in a "wave" order so neighbouring states finish close together.
+
+queue:
+  - id: michigan
+    name: Michigan
+    usps: MI
+    fips: "26"
+
+# Optional: Geofabrik extracts to use if automatic selection (from the Geofabrik index)
+# fails. Paths are relative to https://download.geofabrik.de/
+extract_fallback:
+  michigan:
+    - north-america/us/michigan
+    - north-america/us/ohio
+    - north-america/us/indiana
+    - north-america/us/illinois
+    - north-america/us/wisconsin
+    - north-america/us/minnesota
+    - north-america/us/pennsylvania
+    - north-america/canada/ontario

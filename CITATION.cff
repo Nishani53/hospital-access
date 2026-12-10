@@ -1,0 +1,39 @@
+cff-version: 1.2.0
+message: "If you use this dataset or code, please cite it as below, and cite the Michigan market-coverage paper the method builds on."
+title: "Hospital Access: drive-time service areas for US hospitals (pilot: Michigan)"
+version: v0.1-pilot
+date-released: 2026-12-10
+type: software
+license: MIT
+repository-code: "https://github.com/Nishani53/hospital-access"
+url: "https://nareshkhanal.com.np/hospital-access/"
+authors:
+  - family-names: Khanal
+    given-names: Naresh
+    affiliation: "School of Forest Resources, University of Maine"
+keywords:
+  - hospital access
+  - service areas
+  - drive time
+  - network analysis
+  - OpenStreetMap
+  - OSRM
+references:
+  - type: article
+    title: "Historical Trends of Market Coverage and Competition of Various Wood Products in Michigan"
+    authors:
+      - family-names: Khanal
+        given-names: Naresh
+      - family-names: Pokharel
+        given-names: Raju
+      - family-names: GC
+        given-names: Shivan
+      - family-names: Shannon
+        given-names: Elliot
+      - family-names: Poudel
+        given-names: Jagdish
+      - family-names: Silver
+        given-names: Emily
+    journal: "Journal of Forestry"
+    year: 2026
+    doi: "10.1007/s44392-026-00107-7"

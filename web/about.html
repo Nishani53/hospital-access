@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Methods, data and limitations · Hospital Access</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <style>
+    body { display: block; }
+    main { max-width: 760px; margin: 0 auto; padding: 24px 20px 60px; line-height: 1.6; font-size: 15px; }
+    h1 { font-size: 26px; } h2 { font-size: 19px; margin-top: 30px; }
+    code { background: #f1f3f6; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+    li { margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <div class="notice"><strong>Not for emergencies.</strong> Call <strong>911</strong> for urgent care.</div>
+  <main>
+    <p><a href="./">← Back to the map</a></p>
+    <h1>Methods, data and limitations</h1>
+    <p><strong>Status: pilot.</strong> Michigan is the first state, used to test the method and the automated workflow.
+      The plan is to add states one at a time until the conterminous United States is covered.</p>
+
+    <h2>What this shows</h2>
+    <p>For every hospital, the area from which it can be reached by car within 10, 20, 30 … 120 minutes
+      (one-way, patient to hospital). Service areas of different hospitals overlap, and the overlap is kept on purpose:
+      it shows where people have a choice of hospitals and where one hospital is the only option.</p>
+
+    <h2>Where the idea comes from</h2>
+    <p>This project applies the network-based market-coverage framework developed for wood-processing mills in
+      Khanal, N., Pokharel, R., GC, S., Shannon, E., Poudel, J., &amp; Silver, E. (2026). Historical trends of market coverage and
+      competition of various wood products in Michigan. <em>Journal of Forestry</em>.
+      <a href="https://doi.org/10.1007/s44392-026-00107-7">https://doi.org/10.1007/s44392-026-00107-7</a>.
+      In that study, drive-time procurement zones around mills measured market coverage and competition. Here, the same
+      logic is applied to hospitals: service areas instead of procurement zones, and residents instead of timber supply.</p>
+
+    <h2>How it is computed</h2>
+    <ol>
+      <li><strong>Hospitals.</strong> The CMS <em>Hospital General Information</em> list (Care Compare), geocoded with the U.S. Census Geocoder.
+        Manual corrections are kept in <code>config/hospital_overrides.csv</code>.</li>
+      <li><strong>Roads.</strong> OpenStreetMap, for the state plus a 270 km buffer (farther than anyone can drive in 120 minutes), including
+        neighbouring states and Canadian provinces, so service areas are not cut at the border.</li>
+      <li><strong>Grid.</strong> H3 hexagons at resolution 8 (about 0.74 km² each). Only hexagons crossed by a drivable road are routed.</li>
+      <li><strong>Travel times.</strong> The open-source OSRM routing engine (car profile, free-flow speeds) computes the drive time from
+        every hexagon to every hospital that could be within 120 minutes.</li>
+      <li><strong>Service areas.</strong> For each hospital and band, the hexagons within that time are merged into a polygon.</li>
+      <li><strong>Residents.</strong> 2020 Census block populations are assigned to hexagons.</li>
+      <li><strong>Overlap / competition.</strong> For each band, the average number of hospitals reachable within the same time by people inside the band.</li>
+    </ol>
+    <p>The whole pipeline runs automatically on GitHub Actions, one state per day, and every result is published with its
+      data date and software versions. Full details: <a href="https://github.com/Nishani53/hospital-access/blob/main/docs/METHODS.md">docs/METHODS.md</a>.</p>
+
+    <h2>States that are not processed yet</h2>
+    <p>Each hospital is processed once, with the state it is in. Until a neighbouring state is processed, its hospitals are missing
+      from the results. The map tells you when this matters: for every place it stores the time up to which the list is guaranteed
+      complete, from the straight-line distance to the nearest unprocessed hospital at 130 km/h (faster than any legal speed),
+      so the true drive time can only be longer.</p>
+
+    <h2>Limitations</h2>
+    <ul>
+      <li>Times assume normal free-flowing traffic. They are optimistic at rush hour, in cities, and in winter weather.</li>
+      <li>The map does not know whether an emergency department is open, full or on diversion, or which services a hospital offers.</li>
+      <li>OpenStreetMap can contain errors, for example private or seasonal roads marked as open, or missing ferries.</li>
+      <li>Islands reached only by passenger ferry or air are not covered.</li>
+      <li>One CMS number can cover several hospital campuses; only the listed address is used.</li>
+      <li>Air ambulance and inter-facility transfers are not modelled.</li>
+      <li>Hospitals in Canada and Mexico are not included as destinations.</li>
+    </ul>
+
+    <h2>Data sources and licences</h2>
+    <ul>
+      <li>Road network: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL 1.0. Extracts from Geofabrik.</li>
+      <li>Hospitals: Centers for Medicare &amp; Medicaid Services, Hospital General Information (public domain, U.S. government).</li>
+      <li>Geocoding and population: U.S. Census Bureau Geocoder and 2020 Census TIGER/Line blocks (public domain).</li>
+      <li>Routing: <a href="https://project-osrm.org/">OSRM</a> (BSD-2-Clause). Map: <a href="https://maplibre.org/">MapLibre GL JS</a> (BSD-3-Clause),
+        basemap by <a href="https://openfreemap.org/">OpenFreeMap</a>. Hexagons: <a href="https://h3geo.org/">H3</a> (Apache-2.0).</li>
+      <li>Address search: <a href="https://nominatim.org/">Nominatim</a> / OpenStreetMap.</li>
+    </ul>
+    <p>The travel-time and service-area data are derived from OpenStreetMap and are released under the
+      <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License (ODbL)</a>. The code is MIT-licensed.</p>
+
+    <h2>Privacy</h2>
+    <p>Your location is used only inside your browser to find the nearest hexagon. It is not sent to this site or stored.
+      If you use the address box, the text you type is sent to OpenStreetMap's Nominatim service to find the place.</p>
+
+    <h2>Contact</h2>
+    <p>Naresh Khanal, School of Forest Resources, University of Maine · <a href="https://nareshkhanal.com.np/">nareshkhanal.com.np</a>.
+      Found an error, such as a hospital in the wrong place? Please open an issue on
+      <a href="https://github.com/Nishani53/hospital-access/issues">GitHub</a>.</p>
+  </main>
+</body>
+</html>
