@@ -185,35 +185,109 @@ def apply_overrides(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+NOMINATIM = "https://nominatim.openstreetmap.org/search"
+
+
+def _nominatim(params: dict, usps: str):
+    """One Nominatim request (max 1 per second, per the OSMF usage policy).
+    Returns (lat, lon) only if the result is in the expected state."""
+    p = {**params, "format": "jsonv2", "limit": 3, "countrycodes": "us", "addressdetails": 1}
+    time.sleep(1.1)
+    try:
+        r = requests.get(NOMINATIM, params=p, timeout=30, headers={"User-Agent": UA})
+        r.raise_for_status()
+        for hit in r.json():
+            if hit.get("address", {}).get("ISO3166-2-lvl4") == f"US-{usps}":
+                return float(hit["lat"]), float(hit["lon"])
+    except Exception as e:  # noqa: BLE001
+        log.warning("Nominatim request failed: %s", e)
+    return None
+
+
+def fill_missing(df: pd.DataFrame, first_state: str | None, minutes: float) -> int:
+    """Second try for addresses the Census geocoder could not match, using OpenStreetMap's
+    Nominatim: (1) structured address, (2) hospital name + town (finds amenity=hospital),
+    (3) free-text address. Hospitals of `first_state` go first; then others until `minutes`
+    run out. Each hospital is tried once; results are kept in the committed CSV."""
+    if "fallback_tried" not in df.columns:
+        df["fallback_tried"] = False
+    df["fallback_tried"] = df["fallback_tried"].fillna(False).astype(bool)
+    todo = df[df["lat"].isna() & ~df["fallback_tried"]].copy()
+    if todo.empty:
+        return 0
+    todo["first"] = todo["state"] != first_state
+    todo = todo.sort_values("first")
+    stop, found = time.time() + minutes * 60, 0
+    for idx, r in todo.iterrows():
+        if r["state"] != first_state and time.time() > stop:
+            break
+        tries = [
+            ("Nominatim_address", {"street": r["address"], "city": r["city"], "state": r["state"], "postalcode": r["zip"]}),
+            ("Nominatim_name", {"q": f"{r['name']}, {r['city']}, {r['state']}"}),
+            ("Nominatim_text", {"q": f"{r['address']}, {r['city']}, {r['state']} {r['zip']}"}),
+        ]
+        for label, params in tries:
+            hit = _nominatim(params, r["state"])
+            if hit:
+                df.loc[idx, ["lat", "lon"]] = hit
+                df.loc[idx, "geocode_status"] = label
+                found += 1
+                break
+        df.loc[idx, "fallback_tried"] = True
+    left = df[df["lat"].isna()]
+    log.info("fallback geocoding: found %s; still missing %s (%s in %s)", found, len(left),
+             int((left["state"] == first_state).sum()), first_state)
+    for r in left[left["state"] == first_state].itertuples():
+        log.warning("NOT LOCATED: %s %s, %s, %s -> add to config/hospital_overrides.csv",
+                    r.facility_id, r.name, r.address, r.city)
+    return found
+
+
+def save(df: pd.DataFrame, meta: dict):
+    HOSPITALS_CSV.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(HOSPITALS_CSV, index=False)
+    meta["rows"] = len(df)
+    meta["geocode_status"] = df["geocode_status"].fillna("missing").value_counts().to_dict()
+    meta["fallback_geocoder"] = "OpenStreetMap Nominatim (for Census No_Match), 1 request/s"
+    write_json(HOSPITALS_CSV.with_suffix(".meta.json"), meta)
+    log.info("hospital list: %s rows; geocode status: %s", len(df), meta["geocode_status"])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--force", action="store_true", help="refresh even if the file is recent")
+    ap.add_argument("--state", default=None, help="state id being processed (its hospitals are geocoded first)")
+    ap.add_argument("--fallback-minutes", type=float, default=15)
     args = ap.parse_args()
     cfg = settings()
+    usps = None
+    if args.state:
+        from .common import state_info
+        usps = state_info(args.state)["usps"]
     meta_path = HOSPITALS_CSV.with_suffix(".meta.json")
     meta = read_json(meta_path, {})
+    fresh = False
     if HOSPITALS_CSV.exists() and not args.force and meta.get("built_at"):
         age = (datetime.now(timezone.utc) - datetime.fromisoformat(meta["built_at"])).days
-        if age < cfg["hospital_refresh_days"]:
+        fresh = age < cfg["hospital_refresh_days"]
+        if fresh:
             log.info("hospital list is %s days old; keeping it (use --force to refresh)", age)
-            return
 
-    cms, url, modified = load_cms(cfg["cms_dataset_id"])
-    geo = geocode_batch(cms, cfg["census_geocoder_benchmark"])
-    df = cms.merge(geo, on="facility_id", how="left")
+    if fresh:
+        df = pd.read_csv(HOSPITALS_CSV, dtype={"facility_id": str, "zip": str})
+    else:
+        cms, url, modified = load_cms(cfg["cms_dataset_id"])
+        geo = geocode_batch(cms, cfg["census_geocoder_benchmark"])
+        df = cms.merge(geo, on="facility_id", how="left")
+        meta = {
+            "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "cms_source_url": url,
+            "cms_modified": modified,
+            "geocoder": f"U.S. Census Geocoder batch API, benchmark {cfg['census_geocoder_benchmark']}",
+        }
+    fill_missing(df, usps, args.fallback_minutes)
     df = apply_overrides(df)
-    HOSPITALS_CSV.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(HOSPITALS_CSV, index=False)
-    summary = df["geocode_status"].fillna("missing").value_counts().to_dict()
-    write_json(meta_path, {
-        "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "cms_source_url": url,
-        "cms_modified": modified,
-        "rows": len(df),
-        "geocode_status": summary,
-        "geocoder": f"U.S. Census Geocoder batch API, benchmark {cfg['census_geocoder_benchmark']}",
-    })
-    log.info("wrote %s rows; geocode status: %s", len(df), summary)
+    save(df, meta)
 
 
 if __name__ == "__main__":
