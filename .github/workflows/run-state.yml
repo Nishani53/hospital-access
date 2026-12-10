@@ -74,8 +74,9 @@ jobs:
             work/${{ steps.pick.outputs.state }}/*.json
             work/${{ steps.pick.outputs.state }}/*.geojson
             work/${{ steps.pick.outputs.state }}/osrm/region.osm.pbf
-          key: wip-${{ steps.pick.outputs.state }}-${{ github.run_id }}
-          restore-keys: wip-${{ steps.pick.outputs.state }}-
+          # inputs change (settings, hospital fixes) -> new key -> the state is recomputed from scratch
+          key: wip-${{ steps.pick.outputs.state }}-${{ hashFiles('config/settings.yml', 'config/hospital_overrides.csv') }}-${{ github.run_id }}
+          restore-keys: wip-${{ steps.pick.outputs.state }}-${{ hashFiles('config/settings.yml', 'config/hospital_overrides.csv') }}-
 
       - name: 1. Hospital list (CMS + Census geocoder)
         if: steps.pick.outputs.state != ''
@@ -124,7 +125,7 @@ jobs:
             work/${{ steps.pick.outputs.state }}/*.json
             work/${{ steps.pick.outputs.state }}/*.geojson
             work/${{ steps.pick.outputs.state }}/osrm/region.osm.pbf
-          key: wip-${{ steps.pick.outputs.state }}-${{ github.run_id }}
+          key: wip-${{ steps.pick.outputs.state }}-${{ hashFiles('config/settings.yml', 'config/hospital_overrides.csv') }}-${{ github.run_id }}
 
       - name: 6. Service areas and statistics
         if: steps.times.outputs.complete == 'true'
