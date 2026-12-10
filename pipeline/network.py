@@ -24,6 +24,12 @@ from .common import WORK, download, log, settings, state_dir, state_info, states
 
 ALBERS = "EPSG:5070"  # equal-area, metres, good for the lower 48
 
+CAR_HIGHWAYS = [
+    "motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link",
+    "secondary", "secondary_link", "tertiary", "tertiary_link", "unclassified",
+    "residential", "living_street", "service", "road",
+]
+
 
 def run(cmd: list[str]):
     log.info("$ %s", " ".join(map(str, cmd)))
@@ -110,9 +116,16 @@ def main():
         run(["osmium", "extract", "-p", str(buf_path), "-s", "complete_ways", "--overwrite",
              "-o", str(clipped), str(raw)])
         raw.unlink()
-        run(["osmium", "tags-filter", "--overwrite", "-o", str(roads), str(clipped),
-             "w/highway", "w/route=ferry", "r/type=restriction"])
+        # Keep only what a car can use. Footways, paths, tracks, cycleways, and parking
+        # aisles/driveways are dropped: they are not needed for hospital drive times and
+        # they roughly double OSRM's memory use (the first Michigan run ran out of memory).
+        cars = tmp / f"{name}.cars.osm.pbf"
+        run(["osmium", "tags-filter", "--overwrite", "-o", str(cars), str(clipped),
+             "w/highway=" + ",".join(CAR_HIGHWAYS), "w/route=ferry", "r/type=restriction"])
         clipped.unlink()
+        run(["osmium", "tags-filter", "--overwrite", "-i", "-o", str(roads), str(cars),
+             "w/service=parking_aisle,driveway,drive-through"])
+        cars.unlink()
         parts.append(roads)
         meta.append({"extract": path, "osm_timestamp": ts, "roads_mb": round(roads.stat().st_size / 1e6, 1)})
 
