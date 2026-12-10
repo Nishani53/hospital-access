@@ -3,7 +3,7 @@
   "states": {
     "michigan": {
       "status": "failed",
-      "updated_at": "2026-12-10T19:14:01+00:00",
+      "updated_at": "2026-12-10T20:21:37+00:00",
       "started_at": "2026-12-10T07:01:39+00:00",
       "runs": [
         {
@@ -22,6 +22,12 @@
           "run": "https://github.com/Nishani53/hospital-access/actions/runs/48624594950",
           "status": "failed",
           "at": "2026-12-10T19:14:01+00:00",
+          "note": ""
+        },
+        {
+          "run": "https://github.com/Nishani53/hospital-access/actions/runs/48625988542",
+          "status": "failed",
+          "at": "2026-12-10T20:21:37+00:00",
           "note": ""
         }
       ],
