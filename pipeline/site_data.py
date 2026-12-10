@@ -36,6 +36,24 @@ from .common import PROGRESS, ROOT, WORK, haversine_km, load_hospitals, log, rea
 SITE = Path(__import__("os").environ.get("HA_SITE", ROOT / "_site"))
 
 
+HOLE_MAX_DEG2 = 4e-4   # ~3-4 km2 at US latitudes (about 5 res-8 hexagons)
+
+
+def fill_small_holes(geom):
+    """Remove interior rings smaller than HOLE_MAX_DEG2; keep real gaps such as lakes."""
+    from shapely.geometry import MultiPolygon, Polygon
+
+    def fix(p):
+        return Polygon(p.exterior, [r for r in p.interiors if Polygon(r).area > HOLE_MAX_DEG2])
+    if geom is None or geom.is_empty:
+        return geom
+    if geom.geom_type == "Polygon":
+        return fix(geom)
+    if geom.geom_type == "MultiPolygon":
+        return MultiPolygon([fix(p) for p in geom.geoms])
+    return geom
+
+
 def state_sources(args) -> dict[str, Path]:
     status = read_json(PROGRESS, {"states": {}})["states"]
     done = [s for s, v in status.items() if v.get("status") == "done"]
@@ -113,6 +131,8 @@ def main():
         g = gpd.read_file(gpkg)
         for hid, gg in g.groupby("facility_id"):
             gg = gg.sort_values("band_min", ascending=False).drop(columns=["name"]).copy()
+            # fill pinholes: single hexagons with no road (or > 1 km from one) inside an area
+            gg["geometry"] = gg.geometry.apply(fill_small_holes)
             gg["geometry"] = gg.geometry.set_precision(1e-5)  # ~1 m; keeps files small
             (data / "areas" / f"{hid}.json").write_text(gg.to_json(drop_id=True))
 
@@ -171,6 +191,32 @@ def main():
                                          "ter": None if pd.isna(r.ter) else round(float(r.ter), 1),
                                          "cu": int(r.cu)}})
     write_json(data / "access.geojson", {"type": "FeatureCollection", "features": feats}, indent=None)
+
+    # ---------- overlap layer: how many hospitals are reachable within each band ----------
+    # Counted per res-8 hexagon, then summarised (median) on res-7 hexagons (~5 km2) so the
+    # whole state can be drawn at once. Same idea as overlapping procurement zones in
+    # Khanal et al. (2026): more overlap = more choice / competition.
+    ores = cfg.get("overlap_layer_res", 7)
+    bands = cfg["bands_min"]
+    ov = {"res": ores, "bands": bands, "cells": [], "all": [], "er": [], "cu": []}
+    if len(times):
+        er_mask = times["facility_id"].isin(er)
+        base = pd.DataFrame(index=pd.Index(times["cell"].unique(), name="cell"))
+        for b in bands:
+            within = times["minutes"] <= b
+            base[f"a{b}"] = times[within].groupby("cell").size()
+            base[f"e{b}"] = times[within & er_mask].groupby("cell").size()
+        base = base.fillna(0)
+        base["p"] = [h3.cell_to_parent(c, ores) for c in base.index]
+        base["cu"] = [complete_to[c] for c in base.index]
+        agg = base.groupby("p").median().round().astype(int)
+        agg["cu"] = base.groupby("p")["cu"].min()
+        ov["cells"] = list(agg.index)
+        ov["all"] = agg[[f"a{b}" for b in bands]].to_numpy().tolist()
+        ov["er"] = agg[[f"e{b}" for b in bands]].to_numpy().tolist()
+        ov["cu"] = agg["cu"].astype(int).tolist()
+    write_json(data / "overlap.json", ov, indent=None)
+    log.info("overlap layer: %s res-%s hexagons", len(ov["cells"]), ores)
 
     write_json(data / "status.json", {
         "version": cfg["version"],
