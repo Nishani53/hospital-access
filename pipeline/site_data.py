@@ -57,6 +57,10 @@ def fill_small_holes(geom):
 def state_sources(args) -> dict[str, Path]:
     status = read_json(PROGRESS, {"states": {}})["states"]
     done = [s for s, v in status.items() if v.get("status") == "done"]
+    if args.releases:
+        # Use every state that has published outputs, even while it is being re-run
+        # (its status is then "partial" or "failed", but the last release is still valid).
+        done = [s["id"] for s in states_config()["queue"]]
     if args.only:
         done = [s for s in args.only.split(",")]
     base = Path(args.releases) if args.releases else WORK
@@ -95,6 +99,9 @@ def main():
                "finished_at": st.get("finished_at")}
         if sid in sources:
             rec["summary"] = read_json(sources[sid] / "state_summary.json", {})
+            if rec["status"] != "done":          # published results exist; a re-run is in progress
+                rec["pipeline_status"] = rec["status"]
+                rec["status"] = "done"
         states_out.append(rec)
 
     # ---------- hospitals ----------
