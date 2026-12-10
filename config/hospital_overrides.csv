@@ -1,3 +1,3 @@
 facility_id,lat,lon,exclude,note
 230002,42.394534,-83.404309,,"Trinity Health Livonia Hospital, 36475 Five Mile Rd; coordinates from AMA FREIDA institution 259077"
-234052,LAT,LON,,"Southridge Behavioral Hospital, 6291 Venture Hills Blvd SW, Byron Center (opened 2025)"
+234052,,,1,"Southridge Behavioral Hospital, 6291 Venture Hills Blvd SW, Byron Center (opened 2025); excluded until coordinates are added"
