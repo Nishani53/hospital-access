@@ -73,12 +73,13 @@ jobs:
             work/${{ steps.pick.outputs.state }}/*.parquet
             work/${{ steps.pick.outputs.state }}/*.json
             work/${{ steps.pick.outputs.state }}/*.geojson
+            work/${{ steps.pick.outputs.state }}/osrm/region.osm.pbf
           key: wip-${{ steps.pick.outputs.state }}-${{ github.run_id }}
           restore-keys: wip-${{ steps.pick.outputs.state }}-
 
       - name: 1. Hospital list (CMS + Census geocoder)
         if: steps.pick.outputs.state != ''
-        run: python -m pipeline.hospitals ${{ inputs.refresh_hospitals && '--force' || '' }}
+        run: python -m pipeline.hospitals --state "${{ steps.pick.outputs.state }}" ${{ inputs.refresh_hospitals && '--force' || '' }}
 
       - name: 2. Road network (OpenStreetMap, state + buffer)
         if: steps.pick.outputs.state != ''
@@ -87,6 +88,16 @@ jobs:
       - name: 3. Grid of road cells + population
         if: steps.pick.outputs.state != ''
         run: python -m pipeline.grid --state "${{ steps.pick.outputs.state }}"
+
+      - name: Add swap space (extra memory for OSRM)
+        if: steps.pick.outputs.state != ''
+        run: |
+          sudo swapoff -a || true
+          sudo rm -f /mnt/swapfile /swapfile
+          if sudo fallocate -l 24G /mnt/swapfile 2>/dev/null; then SW=/mnt/swapfile
+          else sudo fallocate -l 12G /swapfile; SW=/swapfile; fi
+          sudo chmod 600 "$SW" && sudo mkswap "$SW" && sudo swapon "$SW"
+          free -h; df -h / /mnt || true
 
       - name: 4. Build and start OSRM
         if: steps.pick.outputs.state != ''
@@ -112,6 +123,7 @@ jobs:
             work/${{ steps.pick.outputs.state }}/*.parquet
             work/${{ steps.pick.outputs.state }}/*.json
             work/${{ steps.pick.outputs.state }}/*.geojson
+            work/${{ steps.pick.outputs.state }}/osrm/region.osm.pbf
           key: wip-${{ steps.pick.outputs.state }}-${{ github.run_id }}
 
       - name: 6. Service areas and statistics
