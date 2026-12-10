@@ -57,7 +57,9 @@
     }
   });
   map.addControl(new maplibregl.NavigationControl(), "top-right");
-  map.addControl(new maplibregl.ScaleControl({ unit: "imperial" }), "bottom-right");
+  // Metric scale (SI, as in the publications), with miles underneath for US readers
+  map.addControl(new maplibregl.ScaleControl({ unit: "metric", maxWidth: 120 }), "bottom-right");
+  map.addControl(new maplibregl.ScaleControl({ unit: "imperial", maxWidth: 120 }), "bottom-right");
 
   async function getJSON(url) {
     const r = await fetch(url);
