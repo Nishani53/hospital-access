@@ -1,0 +1,108 @@
+# Manuscript analyses: validation, sensitivity, capacity (2SFCA), equity, closures, tables and figures.
+# Start it by hand from the Actions tab after a state's pipeline run is finished.
+# Results: committed to results/<state>/ and attached to the release "results-<state>-<version>".
+name: Run analysis
+
+on:
+  workflow_dispatch:
+    inputs:
+      state:
+        description: "State id"
+        required: true
+        default: "michigan"
+      routing_checks:
+        description: "Also run the routing checks (validation, aggregation, closures). Needs ~1.5-3 h."
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pipeline
+  cancel-in-progress: false
+
+jobs:
+  analysis:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    env:
+      S: ${{ inputs.state }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Python packages and osmium
+        run: |
+          pip install -r requirements.txt
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+
+      - name: Download the state's published results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(python -c "import yaml;print(yaml.safe_load(open('config/settings.yml'))['version'])")
+          TAG="data-$S-$V"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::No release $TAG yet. Finish the pipeline run for $S first."; exit 1
+          fi
+          mkdir -p "work/releases/$S"
+          gh release download "$TAG" -D "work/releases/$S" --clobber
+          ls -la "work/releases/$S"
+
+      - name: Free disk space and add swap (for OSRM)
+        if: inputs.routing_checks
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo swapoff -a || true
+          sudo rm -f /mnt/swapfile /swapfile
+          if sudo fallocate -l 24G /mnt/swapfile 2>/dev/null; then SW=/mnt/swapfile; else sudo fallocate -l 12G /swapfile; SW=/swapfile; fi
+          sudo chmod 600 "$SW" && sudo mkswap "$SW" && sudo swapon "$SW"
+          free -h
+
+      - name: Reuse the road network from the pipeline run (if still cached)
+        if: inputs.routing_checks
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            work/${{ inputs.state }}/osrm/region.osm.pbf
+            work/${{ inputs.state }}/*.geojson
+            work/${{ inputs.state }}/*.json
+          key: wip-${{ inputs.state }}-${{ hashFiles('config/settings.yml', 'config/hospital_overrides.csv') }}-none
+          restore-keys: wip-${{ inputs.state }}-${{ hashFiles('config/settings.yml', 'config/hospital_overrides.csv') }}-
+
+      - name: Road network and OSRM
+        if: inputs.routing_checks
+        run: |
+          python -m pipeline.network --state "$S"
+          bash pipeline/osrm.sh "$S" all
+
+      - name: Routing checks (validation, aggregation, closures)
+        if: inputs.routing_checks
+        run: python -m analysis.route_checks --state "$S"
+
+      - name: Tables and figures
+        run: python -m analysis.run --state "$S"
+
+      - name: Publish results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(python -c "import yaml;print(yaml.safe_load(open('config/settings.yml'))['version'])")
+          TAG="results-$S-$V"
+          cp work/analysis/$S/*.csv results/$S/tables/ 2>/dev/null || true
+          (cd results && zip -qr "../results-$S-$V.zip" "$S")
+          gh release delete "$TAG" -y --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" --title "Results: $S $V" \
+            --notes "Manuscript tables and figures for $S ($V). See results/$S/summary.md and docs/ANALYSIS.md." \
+            "results-$S-$V.zip" results/$S/summary.md
+          # keep tables, PNG figures and the summary in the repository (PDFs are in the release zip)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results/$S/tables results/$S/summary.md results/$S/key_numbers.json results/$S/figures/*.png
+          git commit -m "Results: $S $V" || echo "nothing to commit"
+          git pull --rebase --autostash && git push
