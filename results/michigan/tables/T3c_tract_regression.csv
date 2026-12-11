@@ -1,0 +1,8 @@
+term,coef,se_hc1,t,pct_change_per_unit,note
+intercept,2.2723,0.0383,59.2648,870.131,pop-weighted OLS of log(mean minutes to nearest General acute with emergency department); n=2897 tracts
+rural_share,0.893,0.0266,33.5939,144.256,pop-weighted OLS of log(mean minutes to nearest General acute with emergency department); n=2897 tracts
+age65,0.2835,0.1507,1.8814,32.7748,pop-weighted OLS of log(mean minutes to nearest General acute with emergency department); n=2897 tracts
+below_poverty,-0.1958,0.1248,-1.5686,-17.7818,pop-weighted OLS of log(mean minutes to nearest General acute with emergency department); n=2897 tracts
+no_vehicle_household,-1.2046,0.181,-6.6554,-70.0203,pop-weighted OLS of log(mean minutes to nearest General acute with emergency department); n=2897 tracts
+uninsured,-0.2166,0.2723,-0.7957,-19.4782,pop-weighted OLS of log(mean minutes to nearest General acute with emergency department); n=2897 tracts
+minority,-0.1114,0.0529,-2.1056,-10.546,pop-weighted OLS of log(mean minutes to nearest General acute with emergency department); n=2897 tracts

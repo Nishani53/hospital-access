@@ -7,6 +7,17 @@
   "main_median_min": 10.8,
   "population": 10077331,
   "rural_share_pct": 26.5,
+  "equity": {
+    "All residents": 6.05,
+    "Urban residents": 0.68,
+    "Rural residents": 20.9,
+    "Age 65 and over": 7.76,
+    "Below poverty line": 5.24,
+    "In households without a vehicle": 4.13,
+    "Uninsured": 7.3,
+    "Racial/ethnic minority": 2.11,
+    "Lowest-income tracts (bottom 20%)": 3.35
+  },
   "validation_engine": {
     "level": "engine: same tract points, our OSRM vs OpenTimes",
     "pairs": 4992,
@@ -18,5 +29,10 @@
     "pct_within_5_min": 96.494,
     "pct_agree_30min": 99.459,
     "pct_agree_60min": 99.279
+  },
+  "closures": {
+    "closed_hospitals": 30,
+    "opened": 11,
+    "residents_lost_30min_access": 9030
   }
 }

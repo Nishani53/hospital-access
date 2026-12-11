@@ -7,5 +7,20 @@
 - Median drive time to the nearest one: 10.8 min
 - Residents in rural areas: 26.5%
 
+## Share beyond 30 minutes, by subgroup
+- All residents: 6.05%
+- Urban residents: 0.68%
+- Rural residents: 20.9%
+- Age 65 and over: 7.76%
+- Below poverty line: 5.24%
+- In households without a vehicle: 4.13%
+- Uninsured: 7.3%
+- Racial/ethnic minority: 2.11%
+- Lowest-income tracts (bottom 20%): 3.35%
+
 ## Validation against OpenTimes (engine level)
 - 4992 pairs; median difference 0.113 min; 96.494% within 5 min; agreement at 30 min 99.459%; r = 0.998
+
+## Closures since the baseline
+- 30 closed hospitals routed; 11 opened since
+- Residents who lost access within 30 min: 9,030

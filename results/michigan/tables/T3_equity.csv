@@ -1,0 +1,10 @@
+hospital_group,subgroup,people,pct_beyond_15,pct_beyond_30,pct_beyond_60,median_min
+General acute with emergency department,All residents,10077331,32.53,6.05,0.21,10.8
+General acute with emergency department,Urban residents,7404252,16.44,0.68,0.0,9.1
+General acute with emergency department,Rural residents,2673079,77.08,20.9,0.8,21.7
+General acute with emergency department,Age 65 and over,1833983,35.84,7.76,0.38,11.4
+General acute with emergency department,Below poverty line,1342523,23.0,5.24,0.21,9.3
+General acute with emergency department,In households without a vehicle,695392,18.09,4.13,0.16,8.8
+General acute with emergency department,Uninsured,504444,30.93,7.3,0.23,10.4
+General acute with emergency department,Racial/ethnic minority,2725374,14.89,2.11,0.07,8.9
+General acute with emergency department,Lowest-income tracts (bottom 20%),1623068,9.05,3.35,0.21,8.1

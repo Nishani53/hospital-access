@@ -1,0 +1,4 @@
+area,residents,mean_beds_per_1000,median_beds_per_1000,pct_residents_zero_access,note
+All,10077331,2.454,2.351,5.68,"E2SFCA, catchment 30 min, weights {10: 1.0, 20: 0.68, 30: 0.22}; supply = beds of in-state general acute and critical access hospitals (CMS Provider of Services); demand includes neighbouring-state residents"
+Urban,7404252,2.875,2.716,1.12,"E2SFCA, catchment 30 min, weights {10: 1.0, 20: 0.68, 30: 0.22}; supply = beds of in-state general acute and critical access hospitals (CMS Provider of Services); demand includes neighbouring-state residents"
+Rural,2673079,1.287,0.872,18.32,"E2SFCA, catchment 30 min, weights {10: 1.0, 20: 0.68, 30: 0.22}; supply = beds of in-state general acute and critical access hospitals (CMS Provider of Services); demand includes neighbouring-state residents"
