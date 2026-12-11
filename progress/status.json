@@ -1,9 +1,9 @@
 {
-  "version": "v0.1-pilot",
+  "version": "v0.2-michigan",
   "states": {
     "michigan": {
       "status": "done",
-      "updated_at": "2026-12-10T23:12:38+00:00",
+      "updated_at": "2026-12-11T02:43:18+00:00",
       "started_at": "2026-12-10T07:01:39+00:00",
       "runs": [
         {
@@ -35,9 +35,15 @@
           "status": "done",
           "at": "2026-12-10T23:12:38+00:00",
           "note": ""
+        },
+        {
+          "run": "https://github.com/Nishani53/hospital-access/actions/runs/48683679014",
+          "status": "done",
+          "at": "2026-12-11T02:43:18+00:00",
+          "note": ""
         }
       ],
-      "finished_at": "2026-12-10T23:12:38+00:00"
+      "finished_at": "2026-12-11T02:43:18+00:00"
     }
   }
 }

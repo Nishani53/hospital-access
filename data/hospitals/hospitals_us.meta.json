@@ -7,10 +7,11 @@
     "Match": 4646,
     "Nominatim_address": 510,
     "Nominatim_name": 159,
-    "No_Match": 112,
+    "No_Match": 111,
     "Tie": 6,
     "Nominatim_text": 1,
-    "Manual": 1
+    "Manual": 1,
+    "Override_address_census": 1
   },
   "geocoder": "U.S. Census Geocoder batch API, benchmark Public_AR_Current",
   "fallback_geocoder": "OpenStreetMap Nominatim (for Census No_Match), 1 request/s"
