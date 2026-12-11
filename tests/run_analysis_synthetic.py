@@ -123,6 +123,9 @@ try:
 
     for step in (route_checks.engine_validation, route_checks.aggregation_check, route_checks.closures):
         step("michigan")
+    stale = TMP / "results" / "michigan" / "tables"
+    stale.mkdir(parents=True, exist_ok=True)
+    (stale / "FAILED_old_step.txt").write_text("from an earlier run")
     c = stats.run("michigan")
     figures.main(c)
 finally:
@@ -141,5 +144,7 @@ print("figures:", figs)
 assert len(tables) >= 16 and len(figs) == 9, (len(tables), len(figs))
 cl = pd.read_csv(res / "tables" / "T6_closed_hospitals.csv", dtype={"facility_id": str})
 assert set(cl.loc[cl["same_site_as_current"], "facility_id"]) == {"230901"}, "CCN change must be detected"
+assert cl.set_index("facility_id").loc["230900", "decision"] == "unreviewed", "unreviewed closures are flagged"
+assert bool(cl.set_index("facility_id").loc["230900", "used_as_closure"]), "unreviewed closures are still counted"
 print((res / "summary.md").read_text())
 print("ALL ANALYSIS CHECKS PASSED")

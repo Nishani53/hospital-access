@@ -116,6 +116,7 @@ def closed_hospitals(state: str, rel: dict) -> pd.DataFrame:
         return cl
     geo = geocode_batch(cl[["facility_id", "address", "city", "state", "zip"]], cfg["census_geocoder_benchmark"])
     cl = cl.merge(geo[["facility_id", "lat", "lon", "geocode_status"]], on="facility_id", how="left")
+    cl = apply_review_locations(cl, cfg)
     # a terminated record at the site of a current hospital = CCN change / merger, not a closure
     cur = rel["hosp"][["lat", "lon"]].to_numpy()
     d = np.array([haversine_km(la, lo, cur[:, 0], cur[:, 1]).min() * 1000 if pd.notna(la) else np.nan
@@ -130,6 +131,39 @@ def closed_hospitals(state: str, rel: dict) -> pd.DataFrame:
     cl["km_to_state"] = (pts.distance(poly) / 1000).round(1).to_numpy()
     cl["in_reach"] = cl["km_to_state"] <= reach_km(cfg)
     cl["category"] = np.where(cl["subtype"] == "11", "critical_access", "general_acute")
+    return cl
+
+
+def load_review() -> pd.DataFrame:
+    """config/closures_review.csv: a decision for each terminated hospital (see docs/ANALYSIS.md)."""
+    from pipeline.common import CONFIG
+    p = CONFIG / "closures_review.csv"
+    if not p.exists():
+        return pd.DataFrame(columns=["facility_id", "decision", "include"])
+    return pd.read_csv(p, dtype={"facility_id": str, "address": str})
+
+
+def apply_review_locations(cl: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    """Coordinates or an address from the review file for terminated hospitals whose CMS address
+    did not geocode (or geocoded to the wrong place)."""
+    from pipeline.hospitals import geocode_one
+    rv = load_review()
+    for r in rv.itertuples():
+        m = cl["facility_id"] == r.facility_id
+        if not m.any():
+            continue
+        if pd.notna(getattr(r, "lat", np.nan)) and pd.notna(getattr(r, "lon", np.nan)):
+            cl.loc[m, ["lat", "lon"]] = [float(r.lat), float(r.lon)]
+            cl.loc[m, "geocode_status"] = "Review_latlon"
+        elif isinstance(getattr(r, "address", None), str) and r.address.strip():
+            for a in r.address.split("|"):
+                g = geocode_one(a.strip(), cl.loc[m, "state"].iloc[0], cfg["census_geocoder_benchmark"])
+                if g:
+                    cl.loc[m, ["lat", "lon"]] = [g[0], g[1]]
+                    cl.loc[m, "geocode_status"] = "Review_address"
+                    break
+            else:
+                log.warning("closures: review address for %s did not geocode", r.facility_id)
     return cl
 
 

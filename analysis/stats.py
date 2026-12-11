@@ -301,13 +301,37 @@ def t6_closures(c: Ctx):
     for k in ("same_site_as_current", "in_reach"):
         cl[k] = cl[k].astype(str).str.lower().isin(["true", "1"])
     cl["term_date"] = pd.to_datetime(cl["term_date"])
+    # manual review (config/closures_review.csv): a CMS termination is not always a closure
+    from .route_checks import load_review
+    rv = load_review()
+    rv = rv.rename(columns={"name": "review_name"})
+    cl = cl.merge(rv[[k for k in ("facility_id", "decision", "include", "ed_retained", "end_date", "note", "source")
+                      if k in rv]], on="facility_id", how="left")
+    cand = ~cl["same_site_as_current"] & cl["in_reach"]
+    cl.loc[cl["same_site_as_current"], "decision"] = cl.loc[cl["same_site_as_current"], "decision"].fillna("same_site_ccn_change")
+    cl.loc[~cl["in_reach"], "decision"] = cl.loc[~cl["in_reach"], "decision"].fillna("out_of_reach")
+    unrev = cand & cl["decision"].isna()
+    if unrev.any():
+        log.warning("closures: %s terminated hospitals in reach have no review; counted as closures: %s",
+                    int(unrev.sum()), ", ".join(cl.loc[unrev, "facility_id"]))
+    cl.loc[unrev, "decision"] = "unreviewed"
+    cl["include"] = pd.to_numeric(cl.get("include"), errors="coerce")
+    cl.loc[unrev, "include"] = 1
+    cl["used_as_closure"] = cand & (cl["include"] == 1)
     save_table(c.state, "T6_closed_hospitals", cl[["facility_id", "name", "city", "state", "category", "term_date",
                                                      "beds_certified", "same_site_as_current", "m_to_current_hospital",
-                                                     "in_reach", "km_to_state"]].sort_values("term_date"))
+                                                     "in_reach", "km_to_state", "decision", "used_as_closure",
+                                                     "note", "source"]].sort_values("term_date"))
+    rvt = cl[cand].groupby("decision").size().rename("hospitals").reset_index()
+    save_table(c.state, "T6d_closure_review_summary", rvt)
     ht = pd.read_parquet(w / "hist_times.parquet")
     base = pd.Timestamp(c.acfg["baseline_date"])
     pos = c.pos()
-    closed = cl[~cl["same_site_as_current"] & cl["in_reach"]]
+    closed = cl[cl["used_as_closure"]]
+    c.closure_ids = set(closed["facility_id"])
+    missing = set(closed["facility_id"]) - set(ht["facility_id"].astype(str))
+    if missing:
+        log.warning("closures: no routed times for %s (rerun route_checks --only closures)", ", ".join(sorted(missing)))
     # current hospitals that opened after the baseline (not at the site of a closed record = new hospital)
     cur = c.hosp[c.hosp["facility_id"].isin(c.ids["general_acute_incl_cah"])]
     start = pos.set_index("ccn")["start_date"]
@@ -337,6 +361,8 @@ def t6_closures(c: Ctx):
                  "closed_hospitals_used": len(closed), "opened_hospitals_removed": len(opened)})
     save_table(c.state, "T6b_access_then_vs_now", pd.DataFrame(rows))
     c.key["closures"] = {"closed_hospitals": len(closed), "opened": len(opened),
+                         "review": dict(zip(rvt["decision"], rvt["hospitals"].astype(int))),
+                         "closed_without_times": sorted(missing),
                          "residents_lost_30min_access": rows[-1]["residents_lost_30min_access"]}
 
 
@@ -456,13 +482,21 @@ def write_summary(c: Ctx):
     if "closures" in k:
         cl = k["closures"]
         lines += ["", "## Closures since the baseline",
-                  f"- {cl['closed_hospitals']} closed hospitals routed; {cl['opened']} opened since",
+                  f"- Terminated hospitals in reach, by review decision: "
+                  + ", ".join(f"{k} {v}" for k, v in cl.get("review", {}).items()),
+                  f"- {cl['closed_hospitals']} confirmed closures used; {cl['opened']} hospitals opened since",
                   f"- Residents who lost access within 30 min: {cl['residents_lost_30min_access']:,}"]
     p.write_text("\n".join(lines) + "\n")
     (results_dir(c.state) / "key_numbers.json").write_text(json.dumps(k, indent=2, default=str))
 
 
 def run(state: str) -> Ctx:
+    # failure notes from an earlier run must not linger next to tables that now exist
+    for sub in ("tables", "figures"):
+        for f in (results_dir(state) / sub).glob("FAILED_*.txt"):
+            f.unlink()
+    for f in work_dir(state).glob("FAILED_*.txt"):
+        f.unlink()
     c = Ctx(state)
     for step in (t1_hospitals, t2_coverage, t8_2sfca, t3_equity, t4_validation, t5_sensitivity, t6_closures,
                  t7_competition, t9_counties):

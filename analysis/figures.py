@@ -248,6 +248,9 @@ def f7_closures(c: Ctx):
     from .common import work_dir
     cl = pd.read_csv(work_dir(c.state) / "closed_hospitals.csv")
     cl = cl[cl["lat"].notna() & ~cl["same_site_as_current"].astype(str).str.lower().isin(["true", "1"])]
+    used = getattr(c, "closure_ids", None)
+    if used is not None:
+        cl = cl[cl["facility_id"].astype(str).isin(used)]
     if len(cl):
         p = gpd.GeoSeries(gpd.points_from_xy(cl["lon"], cl["lat"]), crs="EPSG:4326").to_crs(crs)
         ax.scatter(p.x, p.y, marker="x", s=28, color="#d62728", lw=1.4, zorder=6, label="Closed hospital")
