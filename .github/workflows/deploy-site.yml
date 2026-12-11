@@ -41,8 +41,18 @@ jobs:
           # every queued state that has a published release (also while it is being re-run)
           for S in $(python -c "import yaml;print(' '.join(s['id'] for s in yaml.safe_load(open('config/states.yml'))['queue']))"); do
             mkdir -p "work/releases/$S"
-            gh release download "data-$S-$V" -D "work/releases/$S" --clobber \
-              -p "times.parquet" -p "service_areas.gpkg" -p "state_summary.json" -p "hospitals_$S.csv" || echo "no release for $S yet"
+            # current version's release; while it is being (re)computed, the newest older one
+            TAG="data-$S-$V"
+            if ! gh release view "$TAG" >/dev/null 2>&1; then
+              TAG=$(gh release list --limit 100 --json tagName,createdAt -q "[.[] | select(.tagName | startswith(\"data-$S-\"))] | sort_by(.createdAt) | last | .tagName")
+            fi
+            if [ -n "$TAG" ]; then
+              echo "using release $TAG for $S"
+              gh release download "$TAG" -D "work/releases/$S" --clobber \
+                -p "times.parquet" -p "cells.parquet" -p "service_areas.gpkg" -p "state_summary.json" -p "hospitals_$S.csv" || echo "incomplete release $TAG"
+            else
+              echo "no release for $S yet"
+            fi
           done
 
       - name: Build site
