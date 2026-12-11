@@ -31,8 +31,25 @@
     "pct_agree_60min": 99.279
   },
   "closures": {
-    "closed_hospitals": 30,
+    "closed_hospitals": 18,
     "opened": 11,
-    "residents_lost_30min_access": 9030
+    "review": {
+      "closure": 17,
+      "conversion": 1,
+      "merger_open": 10,
+      "specialty": 3
+    },
+    "closed_without_times": [
+      "140026",
+      "150129",
+      "360037",
+      "360052",
+      "360141",
+      "360151",
+      "360212",
+      "520013",
+      "520017"
+    ],
+    "residents_lost_30min_access": 24715
   }
 }

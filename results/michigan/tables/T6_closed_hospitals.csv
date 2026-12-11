@@ -1,65 +1,65 @@
-facility_id,name,city,state,category,term_date,beds_certified,same_site_as_current,m_to_current_hospital,in_reach,km_to_state
-150163,SAINT CATHERINE REGIONAL HOSPITAL,CHARLESTOWN,IN,general_acute,2015-02-20,61.0,False,,False,inf
-150038,INDIANA UNIVERSITY HEALTH MORGAN HOSPITAL INC,MARTINSVILLE,IN,general_acute,2015-04-01,116.0,False,20705.0,False,261.3
-360019,SUMMA BARBERTON HOSPITAL,BARBERTON,OH,general_acute,2015-05-31,220.0,False,8567.0,True,172.6
-230004,MERCY HEALTH MUSKEGON,MUSKEGON,MI,general_acute,2015-06-28,282.0,True,0.0,True,0.0
-360363,SELECT SPECIALTY HOSPITAL YOUNGSTOWN (BOARDMAN),BOARDMAN,OH,general_acute,2015-07-01,24.0,True,0.0,True,235.7
-150129,COMMUNITY WESTVIEW HOSPITAL,INDIANAPOLIS,IN,general_acute,2015-07-01,120.0,False,5004.0,True,217.2
-241331,ALBANY AREA HOSPITAL,ALBANY,MN,critical_access,2016-01-01,17.0,False,85090.0,False,337.4
-140026,ST MARYS HOSPITAL,STREATOR,IL,general_acute,2016-01-04,251.0,False,30065.0,True,181.7
-360212,LAKEWOOD HOSPITAL,LAKEWOOD,OH,general_acute,2016-02-07,224.0,False,4455.0,True,128.8
-240132,UNITY HOSPITAL,FRIDLEY,MN,general_acute,2016-12-31,275.0,False,31191.0,False,273.2
-360274,MEDICAL CENTER AT ELIZABETH PLACE,DAYTON,OH,general_acute,2018-01-18,27.0,False,,False,inf
-360151,AFFINITY MEDICAL CENTER,MASSILLON,OH,general_acute,2018-02-11,216.0,False,5511.0,True,190.3
-520204,WHEATON FRANCISCAN HEALTHCARE FRANKLIN,FRANKLIN,WI,general_acute,2018-06-01,52.0,True,0.0,True,135.8
-520048,ASCENSION NE WISCONSIN MERCY CAMPUS,OSHKOSH,WI,general_acute,2018-06-01,157.0,False,1749.0,True,142.9
-520195,COLUMBIA CENTER,MEQUON,WI,general_acute,2018-06-30,92.0,False,7990.0,True,118.6
-140176,CENTEGRA HEALTH SYSTEM - WOODSTOCK HOSPITAL,WOODSTOCK,IL,general_acute,2018-07-01,190.0,False,9658.0,True,141.7
-150182,FRANCISCAN HEALTH CARMEL,CARMEL,IN,general_acute,2018-07-01,6.0,False,2519.0,True,201.1
-360052,GOOD SAMARITAN HOSPITAL,DAYTON,OH,general_acute,2018-07-23,538.0,False,3427.0,True,215.1
-360141,"STEWARD NORTHSIDE MEDICAL CENTER, INC",YOUNGSTOWN,OH,general_acute,2018-09-20,398.0,False,469.0,True,224.6
-150175,THE HEART HOSPITAL AT DEACONESS GATEWAY LLC,NEWBURGH,IN,general_acute,2018-10-01,24.0,False,167713.0,False,427.2
-360074,FLOWER HOSPITAL,SYLVANIA,OH,general_acute,2018-12-02,287.0,False,3132.0,True,2.1
-230040,SPECTRUM HEALTH PENNOCK,HASTINGS,MI,general_acute,2019-02-12,89.0,True,0.0,True,0.0
-150176,KENTUCKIANA MEDICAL CENTER LLC,CLARKSVILLE,IN,general_acute,2019-04-08,42.0,False,130647.0,False,383.8
-360153,BELMONT COMMUNITY HOSPITAL,BELLAIRE,OH,general_acute,2019-04-16,99.0,False,65290.0,False,295.3
-360241,EDWIN SHAW REHAB INSTITUTE,CUYAHOGA FALLS,OH,general_acute,2019-05-13,160.0,False,2747.0,True,172.0
-150064,FAYETTE REGIONAL HEALTH SYSTEM,CONNERSVILLE,IN,general_acute,2019-07-16,105.0,False,26477.0,True,230.1
-240196,PHILLIPS EYE INSTITUTE,MINNEAPOLIS,MN,general_acute,2019-08-01,20.0,False,36422.0,False,283.6
-140240,WESTLAKE HOSPITAL,MELROSE PARK,IL,general_acute,2019-08-14,282.0,False,1899.0,True,85.7
-140118,METROSOUTH MEDICAL CENTER,BLUE ISLAND,IL,general_acute,2019-09-27,314.0,False,5846.0,True,71.4
-360261,THREE GABLES SURGERY CENTER,PROCTORVILLE,OH,general_acute,2019-12-31,25.0,False,,False,inf
-241352,MAYO CLINIC HEALTH SYSTEM-SPRINGFIELD,SPRINGFIELD,MN,critical_access,2020-03-01,24.0,False,192256.0,False,439.3
-231334,PROMEDICA HERRICK HOSPITAL,TECUMSEH,MI,critical_access,2020-09-25,25.0,False,6890.0,True,0.0
-140033,LAKE BEHAVIORAL HOSPITAL,WAUKEGAN,IL,general_acute,2020-10-01,386.0,True,0.0,True,108.7
-360362,TRIHEALTH EVENDALE HOSPITAL,CINCINNATI,OH,general_acute,2020-10-01,29.0,False,22265.0,False,274.5
-140250,ADVOCATE SOUTH SUBURBAN HOSPITAL,HAZEL CREST,IL,general_acute,2020-12-01,286.0,False,4903.0,True,75.1
-230118,MCLAREN THUMB REGION,BAD AXE,MI,general_acute,2021-01-30,64.0,True,0.0,True,0.0
-140040,GALESBURG COTTAGE HOSPITAL,GALESBURG,IL,general_acute,2022-01-14,140.0,False,68793.0,False,307.5
-360192,UH GEAUGA MEDICAL CENTER,CHARDON,OH,general_acute,2022-02-01,126.0,True,0.0,True,163.5
-360081,MERCY HEALTH - ST CHARLES HOSPITAL,OREGON,OH,general_acute,2022-03-01,342.0,False,1969.0,True,10.7
-360262,MERCY ST ANNE HOSPITAL,TOLEDO,OH,general_acute,2022-03-01,128.0,False,3425.0,True,4.1
-520027,ASCENSION COLUMBIA ST MARY'S HOSPITAL OZAUKEE,MEQUON,WI,general_acute,2022-04-01,118.0,False,8072.0,True,118.7
-140058,JACKSONVILLE MEMORIAL HOSPITAL,JACKSONVILLE,IL,general_acute,2022-04-26,116.0,False,119040.0,False,365.4
-240063,M HEALTH FAIRVIEW ST JOSEPH'S HOSPITAL,SAINT PAUL,MN,general_acute,2022-07-01,401.0,False,24738.0,False,274.5
-240059,REGINA HOSPITAL,HASTINGS,MN,general_acute,2022-08-01,57.0,False,24663.0,False,277.0
-360037,ST VINCENT CHARITY MEDICAL CENTER,CLEVELAND,OH,general_acute,2022-11-15,448.0,False,2824.0,True,137.4
-151335,ASCENSION ST VINCENT DUNN,BEDFORD,IN,critical_access,2022-12-16,25.0,False,78436.0,False,325.5
-150004,FRANCISCAN HEALTH HAMMOND,HAMMOND,IN,general_acute,2022-12-31,215.0,False,6499.0,True,59.9
-360090,MCLAREN ST LUKE'S,MAUMEE,OH,general_acute,2023-05-09,215.0,False,3456.0,True,18.7
-140143,ST MARGARET'S HEALTH SPRING VALLEY,SPRING VALLEY,IL,general_acute,2023-06-16,90.0,False,,False,inf
-140234,ST MARGARET'S HEALTH - PERU,PERU,IL,general_acute,2023-07-06,49.0,True,0.0,True,196.5
-230096,STURGIS HOSPITAL,STURGIS,MI,general_acute,2023-07-06,49.0,True,0.0,True,0.0
-140167,IROQUOIS MEMORIAL HOSPITAL,WATSEKA,IL,general_acute,2023-07-17,94.0,True,0.0,True,134.5
-140019,HSHS GOOD SHEPHERD HOSPITAL INC,SHELBYVILLE,IL,general_acute,2023-08-18,30.0,False,75713.0,False,311.8
-151302,INDIANA UNIVERSITY HEALTH BLACKFORD HOSPITAL,HARTFORD CITY,IN,critical_access,2023-10-01,15.0,False,23233.0,True,144.5
-231317,SPECTRUM HEALTH KELSEY HOSPITAL,LAKEVIEW,MI,critical_access,2023-10-07,25.0,False,,False,inf
-520013,SACRED HEART HOSPITAL,EAU CLAIRE,WI,general_acute,2024-03-22,344.0,False,2275.0,True,202.1
-520017,ST JOSEPHS HOSPITAL,CHIPPEWA FALLS,WI,general_acute,2024-03-22,217.0,False,16877.0,True,181.7
-360247,"WOODS AT PARKSIDE,THE",COLUMBUS,OH,general_acute,2024-04-01,50.0,False,6096.0,True,197.0
-231309,"ASPIRUS ONTONAGON HOSPITAL, INC",ONTONAGON,MI,critical_access,2024-04-20,25.0,False,62453.0,True,0.0
-241300,MAHNOMEN HEALTH CENTER,MAHNOMEN,MN,critical_access,2024-05-01,15.0,False,181921.0,False,432.0
-360044,WAYNE HOSPITAL,GREENVILLE,OH,general_acute,2024-06-13,92.0,True,0.0,True,180.5
-140147,CARLE RICHLAND MEMORIAL HOSPITAL,OLNEY,IL,general_acute,2024-06-19,123.0,False,101286.0,False,354.9
-361301,COMMUNITY MEMORIAL HOSPITAL,HICKSVILLE,OH,critical_access,2024-06-27,25.0,False,22461.0,True,44.5
-230013,PONTIAC GENERAL HOSPITAL,PONTIAC,MI,general_acute,2024-11-24,306.0,True,0.0,True,0.0
+facility_id,name,city,state,category,term_date,beds_certified,same_site_as_current,m_to_current_hospital,in_reach,km_to_state,decision,used_as_closure,note,source
+150163,SAINT CATHERINE REGIONAL HOSPITAL,CHARLESTOWN,IN,general_acute,2015-02-20,61.0,False,,False,inf,out_of_reach,False,,
+150038,INDIANA UNIVERSITY HEALTH MORGAN HOSPITAL INC,MARTINSVILLE,IN,general_acute,2015-04-01,116.0,False,20705.0,False,261.3,out_of_reach,False,,
+360019,SUMMA BARBERTON HOSPITAL,BARBERTON,OH,general_acute,2015-05-31,220.0,False,8567.0,True,172.6,merger_open,False,Still operating as Summa Health System Barberton Campus with a 32-room emergency department.,https://www.summahealth.org/LOCATIONS/HOSPITALS/BARBERTON
+230004,MERCY HEALTH MUSKEGON,MUSKEGON,MI,general_acute,2015-06-28,282.0,True,0.0,True,0.0,same_site_ccn_change,False,,
+360363,SELECT SPECIALTY HOSPITAL YOUNGSTOWN (BOARDMAN),BOARDMAN,OH,general_acute,2015-07-01,24.0,True,0.0,True,235.7,same_site_ccn_change,False,,
+150129,COMMUNITY WESTVIEW HOSPITAL,INDIANAPOLIS,IN,general_acute,2015-07-01,120.0,False,5004.0,True,217.2,closure,True,Inpatient care stopped 2015; emergency department kept until the hospital closed Dec 2016.,https://indyencyclopedia.org/westview-hospital-1975-2016/
+241331,ALBANY AREA HOSPITAL,ALBANY,MN,critical_access,2016-01-01,17.0,False,85090.0,False,337.4,out_of_reach,False,,
+140026,ST MARYS HOSPITAL,STREATOR,IL,general_acute,2016-01-04,251.0,False,30065.0,True,181.7,closure,True,Closed; building became OSF Center for Health (a freestanding emergency centre opened Aug 2016).,https://www.beckershospitalreview.com/finance/illinois-hospital-closes-osf-healthcare-converts-building-into-urgent-care-center/
+360212,LAKEWOOD HOSPITAL,LAKEWOOD,OH,general_acute,2016-02-07,224.0,False,4455.0,True,128.8,conversion,True,Inpatient care ended Feb 2016; emergency department kept (later a family health centre ED). Counted as a lost hospital because no inpatient care remains.,https://newsroom.clevelandclinic.org/2016/01/07/cleveland-clinic-announces-changes-lakewood-hospital-2
+240132,UNITY HOSPITAL,FRIDLEY,MN,general_acute,2016-12-31,275.0,False,31191.0,False,273.2,out_of_reach,False,,
+360274,MEDICAL CENTER AT ELIZABETH PLACE,DAYTON,OH,general_acute,2018-01-18,27.0,False,,False,inf,out_of_reach,False,,
+360151,AFFINITY MEDICAL CENTER,MASSILLON,OH,general_acute,2018-02-11,216.0,False,5511.0,True,190.3,closure,True,Closed by Quorum Health.,https://www.beckershospitalreview.com/finance/these-11-hospitals-closed-in-2018-here-s-why.html
+520204,WHEATON FRANCISCAN HEALTHCARE FRANKLIN,FRANKLIN,WI,general_acute,2018-06-01,52.0,True,0.0,True,135.8,same_site_ccn_change,False,,
+520048,ASCENSION NE WISCONSIN MERCY CAMPUS,OSHKOSH,WI,general_acute,2018-06-01,157.0,False,1749.0,True,142.9,merger_open,False,Still operating with a 24/7 level III trauma centre ED; CCN consolidated with St. Elizabeth (Appleton).,https://healthcare.ascension.org/locations/wisconsin/wiapp/oshkosh-ascension-ne-wisconsin-mercy-hospital
+520195,COLUMBIA CENTER,MEQUON,WI,general_acute,2018-06-30,92.0,False,7990.0,True,118.6,specialty,False,Specialty birth hospital on the Ozaukee campus; services absorbed by Ascension Columbia St. Mary's Ozaukee in 2018.,https://biztimes.com/ascension-wisconsin-to-absorb-columbia-center-birth-hospital
+140176,CENTEGRA HEALTH SYSTEM - WOODSTOCK HOSPITAL,WOODSTOCK,IL,general_acute,2018-07-01,190.0,False,9658.0,True,141.7,merger_open,False,"Acute inpatient care ended 2017, but the campus still runs an emergency department and inpatient behavioural health and rehabilitation as Northwestern Medicine Woodstock Hospital.",https://www.beckershospitalreview.com/patient-flow/illinois-review-board-allows-centegra-health-to-suspend-acute-inpatient-care.html
+150182,FRANCISCAN HEALTH CARMEL,CARMEL,IN,general_acute,2018-07-01,6.0,False,2519.0,True,201.1,merger_open,False,Small (6-bed) campus; assumed to continue under another Franciscan CCN. Not verified; >200 km from Michigan so it cannot affect the results.,
+360052,GOOD SAMARITAN HOSPITAL,DAYTON,OH,general_acute,2018-07-23,538.0,False,3427.0,True,215.1,closure,True,Closed by Premier Health; outpatient health centre remains.,https://premierhealth.com/your-health/articles/premier-pulse/premier-health-announces-closure-of-good-samaritan-hospital-(closed-in-2018)
+360141,"STEWARD NORTHSIDE MEDICAL CENTER, INC",YOUNGSTOWN,OH,general_acute,2018-09-20,398.0,False,469.0,True,224.6,closure,True,Closed by Steward Health Care.,https://www.beckershospitalreview.com/?p=132948
+150175,THE HEART HOSPITAL AT DEACONESS GATEWAY LLC,NEWBURGH,IN,general_acute,2018-10-01,24.0,False,167713.0,False,427.2,out_of_reach,False,,
+360074,FLOWER HOSPITAL,SYLVANIA,OH,general_acute,2018-12-02,287.0,False,3132.0,True,2.1,merger_open,False,"Still operating (emergency centre, ~300 beds) as a division of ProMedica Toledo Hospital; CCN consolidated.",https://en.wikipedia.org/wiki/ProMedica_Flower_Hospital
+230040,SPECTRUM HEALTH PENNOCK,HASTINGS,MI,general_acute,2019-02-12,89.0,True,0.0,True,0.0,same_site_ccn_change,False,,
+150176,KENTUCKIANA MEDICAL CENTER LLC,CLARKSVILLE,IN,general_acute,2019-04-08,42.0,False,130647.0,False,383.8,out_of_reach,False,,
+360153,BELMONT COMMUNITY HOSPITAL,BELLAIRE,OH,general_acute,2019-04-16,99.0,False,65290.0,False,295.3,out_of_reach,False,,
+360241,EDWIN SHAW REHAB INSTITUTE,CUYAHOGA FALLS,OH,general_acute,2019-05-13,160.0,False,2747.0,True,172.0,specialty,False,"Inpatient rehabilitation hospital, not a general hospital with an emergency department.",
+150064,FAYETTE REGIONAL HEALTH SYSTEM,CONNERSVILLE,IN,general_acute,2019-07-16,105.0,False,26477.0,True,230.1,merger_open,False,Taken over by Reid Health in July 2019 and kept operating as Reid Health Connersville.,https://www.reidhealth.org/press-releases/reid-health-celebrates-5-years-of-improvements-in-connersville
+240196,PHILLIPS EYE INSTITUTE,MINNEAPOLIS,MN,general_acute,2019-08-01,20.0,False,36422.0,False,283.6,out_of_reach,False,,
+140240,WESTLAKE HOSPITAL,MELROSE PARK,IL,general_acute,2019-08-14,282.0,False,1899.0,True,85.7,closure,True,Closed by Pipeline Health after state approval; Chapter 7 bankruptcy.,https://abc7chicago.com/post/westlake-hospital-files-bankruptcy/5447170/
+140118,METROSOUTH MEDICAL CENTER,BLUE ISLAND,IL,general_acute,2019-09-27,314.0,False,5846.0,True,71.4,closure,True,Closed Sept 2019.,https://abc7chicago.com/post/metrosouth-medical-center-closes/5579735/
+360261,THREE GABLES SURGERY CENTER,PROCTORVILLE,OH,general_acute,2019-12-31,25.0,False,,False,inf,out_of_reach,False,,
+241352,MAYO CLINIC HEALTH SYSTEM-SPRINGFIELD,SPRINGFIELD,MN,critical_access,2020-03-01,24.0,False,192256.0,False,439.3,out_of_reach,False,,
+231334,PROMEDICA HERRICK HOSPITAL,TECUMSEH,MI,critical_access,2020-09-25,25.0,False,6890.0,True,0.0,closure,True,Closed with Bixby (Adrian) when the new ProMedica Charles and Virginia Hickman Hospital in Adrian opened the same day.,https://www.tecumsehherald.com/tags/promedica-hickman-hospital
+140033,LAKE BEHAVIORAL HOSPITAL,WAUKEGAN,IL,general_acute,2020-10-01,386.0,True,0.0,True,108.7,same_site_ccn_change,False,,
+360362,TRIHEALTH EVENDALE HOSPITAL,CINCINNATI,OH,general_acute,2020-10-01,29.0,False,22265.0,False,274.5,out_of_reach,False,,
+140250,ADVOCATE SOUTH SUBURBAN HOSPITAL,HAZEL CREST,IL,general_acute,2020-12-01,286.0,False,4903.0,True,75.1,merger_open,False,"Still operating (Hazel Crest, IL); reports in consolidated fashion with Advocate Trinity Hospital.",https://ahd.com/free_profile/140250/Advocate_South_Suburban_Hospital/Hazel_Crest/Illinois
+230118,MCLAREN THUMB REGION,BAD AXE,MI,general_acute,2021-01-30,64.0,True,0.0,True,0.0,same_site_ccn_change,False,,
+140040,GALESBURG COTTAGE HOSPITAL,GALESBURG,IL,general_acute,2022-01-14,140.0,False,68793.0,False,307.5,out_of_reach,False,,
+360192,UH GEAUGA MEDICAL CENTER,CHARDON,OH,general_acute,2022-02-01,126.0,True,0.0,True,163.5,same_site_ccn_change,False,,
+360081,MERCY HEALTH - ST CHARLES HOSPITAL,OREGON,OH,general_acute,2022-03-01,342.0,False,1969.0,True,10.7,merger_open,False,"Still operating (Oregon, OH) as a department of Mercy Health St. Vincent Medical Center; CCN consolidated.",https://mercy.com/Locations/Hospitals/Toledo/Mercy-Health-St-Charles-Hospital
+360262,MERCY ST ANNE HOSPITAL,TOLEDO,OH,general_acute,2022-03-01,128.0,False,3425.0,True,4.1,merger_open,False,Still operating (Toledo); reports in consolidated fashion with St. Vincent Medical Center.,https://ahd.com/free_profile/360262/Mercy_Health_-_St_Anne_Hospital/Toledo/Ohio
+520027,ASCENSION COLUMBIA ST MARY'S HOSPITAL OZAUKEE,MEQUON,WI,general_acute,2022-04-01,118.0,False,8072.0,True,118.7,merger_open,False,Still operating (Mequon) with a 24/7 emergency department and level III trauma centre.,https://healthcare.ascension.org/locations/wisconsin/wimil/mequon-ascension-columbia-st-marys-hospital-ozaukee/our-specialties
+140058,JACKSONVILLE MEMORIAL HOSPITAL,JACKSONVILLE,IL,general_acute,2022-04-26,116.0,False,119040.0,False,365.4,out_of_reach,False,,
+240063,M HEALTH FAIRVIEW ST JOSEPH'S HOSPITAL,SAINT PAUL,MN,general_acute,2022-07-01,401.0,False,24738.0,False,274.5,out_of_reach,False,,
+240059,REGINA HOSPITAL,HASTINGS,MN,general_acute,2022-08-01,57.0,False,24663.0,False,277.0,out_of_reach,False,,
+360037,ST VINCENT CHARITY MEDICAL CENTER,CLEVELAND,OH,general_acute,2022-11-15,448.0,False,2824.0,True,137.4,closure,True,Inpatient and emergency care ended Nov 2022; psychiatric ED moved to MetroHealth in 2023.,https://www.beckershospitalreview.com/finance/ohio-hospital-to-transfer-outpatient-psychiatric-services/
+151335,ASCENSION ST VINCENT DUNN,BEDFORD,IN,critical_access,2022-12-16,25.0,False,78436.0,False,325.5,out_of_reach,False,,
+150004,FRANCISCAN HEALTH HAMMOND,HAMMOND,IN,general_acute,2022-12-31,215.0,False,6499.0,True,59.9,closure,True,Inpatient admissions ended and emergency department closed 31 Dec 2022.,https://www.cbsnews.com/chicago/news/appeals-court-franciscan-health-hammond-indiana
+360090,MCLAREN ST LUKE'S,MAUMEE,OH,general_acute,2023-05-09,215.0,False,3456.0,True,18.7,closure,True,Closed; campus sold to Mercy Health.,https://www.beckersasc.com/asc-news/8-hospital-closures-in-2023/
+140143,ST MARGARET'S HEALTH SPRING VALLEY,SPRING VALLEY,IL,general_acute,2023-06-16,90.0,False,,False,inf,out_of_reach,False,,
+140234,ST MARGARET'S HEALTH - PERU,PERU,IL,general_acute,2023-07-06,49.0,True,0.0,True,196.5,same_site_ccn_change,False,,
+230096,STURGIS HOSPITAL,STURGIS,MI,general_acute,2023-07-06,49.0,True,0.0,True,0.0,same_site_ccn_change,False,,
+140167,IROQUOIS MEMORIAL HOSPITAL,WATSEKA,IL,general_acute,2023-07-17,94.0,True,0.0,True,134.5,same_site_ccn_change,False,,
+140019,HSHS GOOD SHEPHERD HOSPITAL INC,SHELBYVILLE,IL,general_acute,2023-08-18,30.0,False,75713.0,False,311.8,out_of_reach,False,,
+151302,INDIANA UNIVERSITY HEALTH BLACKFORD HOSPITAL,HARTFORD CITY,IN,critical_access,2023-10-01,15.0,False,23233.0,True,144.5,closure,True,Inpatient and emergency services ended 1 Oct 2023; outpatient services continue.,https://www.beckershospitalreview.com/care-coordination/iu-health-hospital-to-end-inpatient-emergency-services
+231317,SPECTRUM HEALTH KELSEY HOSPITAL,LAKEVIEW,MI,critical_access,2023-10-07,25.0,False,29631.0,True,0.0,closure,True,"Corewell Health closed the hospital in October 2023; outpatient Lakeview Care Center remains. CMS address did not geocode, so the address is given here.",https://newsroom.spectrumhealth.org/?p=14524
+520013,SACRED HEART HOSPITAL,EAU CLAIRE,WI,general_acute,2024-03-22,344.0,False,2275.0,True,202.1,closure,True,Permanently closed when HSHS left western Wisconsin.,https://www.hshs.org/sacred-heart/hshs-sacred-heart-hospital-and-hshs-st-joseph’s-hospital-closure-information
+520017,ST JOSEPHS HOSPITAL,CHIPPEWA FALLS,WI,general_acute,2024-03-22,217.0,False,16877.0,True,181.7,closure,True,Permanently closed the same day as Sacred Heart.,https://www.hshs.org/sacred-heart/hshs-sacred-heart-hospital-and-hshs-st-joseph’s-hospital-closure-information
+360247,"WOODS AT PARKSIDE,THE",COLUMBUS,OH,general_acute,2024-04-01,50.0,False,6096.0,True,197.0,specialty,False,"Addiction treatment facility, not a general hospital with an emergency department.",
+231309,"ASPIRUS ONTONAGON HOSPITAL, INC",ONTONAGON,MI,critical_access,2024-04-20,25.0,False,62453.0,True,0.0,closure,True,Hospital and emergency department ended; converted to a rural health clinic. Nearest ED afterwards ~47 miles away (Baraga County Memorial).,https://www.wnmufm.org/health/2024-02-21/ontonagon-hospital-to-shift-to-rural-clinic
+241300,MAHNOMEN HEALTH CENTER,MAHNOMEN,MN,critical_access,2024-05-01,15.0,False,181921.0,False,432.0,out_of_reach,False,,
+360044,WAYNE HOSPITAL,GREENVILLE,OH,general_acute,2024-06-13,92.0,True,0.0,True,180.5,same_site_ccn_change,False,,
+140147,CARLE RICHLAND MEMORIAL HOSPITAL,OLNEY,IL,general_acute,2024-06-19,123.0,False,101286.0,False,354.9,out_of_reach,False,,
+361301,COMMUNITY MEMORIAL HOSPITAL,HICKSVILLE,OH,critical_access,2024-06-27,25.0,False,22461.0,True,44.5,closure,True,"Critical access hospital; services suspended 19 May 2024, permanently closed 31 Aug 2024.",https://www.beckershospitalreview.com/finance/ohio-hospital-closes-amid-financial-challenges
+230013,PONTIAC GENERAL HOSPITAL,PONTIAC,MI,general_acute,2024-11-24,306.0,True,0.0,True,0.0,same_site_ccn_change,False,,

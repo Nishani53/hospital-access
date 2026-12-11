@@ -22,5 +22,6 @@
 - 4992 pairs; median difference 0.113 min; 96.494% within 5 min; agreement at 30 min 99.459%; r = 0.998
 
 ## Closures since the baseline
-- 30 closed hospitals routed; 11 opened since
-- Residents who lost access within 30 min: 9,030
+- Terminated hospitals in reach, by review decision: closure 17, conversion 1, merger_open 10, specialty 3
+- 18 confirmed closures used; 11 hospitals opened since
+- Residents who lost access within 30 min: 24,715

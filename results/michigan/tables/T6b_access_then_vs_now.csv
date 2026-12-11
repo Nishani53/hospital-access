@@ -1,4 +1,4 @@
 hospitals,pct_within_15,pct_within_30,pct_within_60,median_min,residents_time_up_5plus_min,residents_time_up_10plus_min,residents_lost_30min_access,residents_gained_30min_access,closed_hospitals_used,opened_hospitals_removed
-2015 (baseline),67.64,94.04,99.82,10.8,,,,,,
+2015 (baseline),67.59,94.2,99.82,10.8,,,,,,
 Now,67.47,93.95,99.79,10.8,,,,,,
-Change,,,,,44914.0,10231.0,9030.0,0.0,30.0,11.0
+Change,,,,,47432.0,24825.0,24715.0,0.0,18.0,11.0
