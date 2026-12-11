@@ -86,6 +86,8 @@ jobs:
         run: python -m analysis.route_checks --state "$S"
 
       - name: Tables and figures
+        env:
+          CENSUS_API_KEY: ${{ secrets.CENSUS_API_KEY }}
         run: python -m analysis.run --state "$S"
 
       - name: Publish results
@@ -95,6 +97,7 @@ jobs:
           V=$(python -c "import yaml;print(yaml.safe_load(open('config/settings.yml'))['version'])")
           TAG="results-$S-$V"
           cp work/analysis/$S/*.csv results/$S/tables/ 2>/dev/null || true
+          cp work/analysis/$S/FAILED_*.txt results/$S/tables/ 2>/dev/null || true
           (cd results && zip -qr "../results-$S-$V.zip" "$S")
           gh release delete "$TAG" -y --cleanup-tag 2>/dev/null || true
           gh release create "$TAG" --title "Results: $S $V" \
