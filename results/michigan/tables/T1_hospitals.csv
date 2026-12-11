@@ -1,0 +1,13 @@
+location,category,hospitals,with_emergency_department,beds,median_beds
+MI,childrens,1,1,0.0,
+MI,critical_access,36,36,0.0,
+MI,federal,4,2,0.0,
+MI,general_acute,89,78,0.0,
+MI,other,1,1,0.0,
+MI,psychiatric,19,2,0.0,
+neighbouring state,childrens,10,4,0.0,
+neighbouring state,critical_access,117,115,0.0,
+neighbouring state,federal,13,10,0.0,
+neighbouring state,general_acute,323,289,0.0,
+neighbouring state,other,2,2,0.0,
+neighbouring state,psychiatric,71,14,0.0,

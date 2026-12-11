@@ -1,0 +1,7 @@
+area,group,residents,median_min,p90_min,mean_min_reachable,pct_none_within_120,pct_within_15,pct_within_30,pct_within_60
+Urban,Any hospital,7404252,8.2,15.5,9.0,0.0,88.98,99.69,100.0
+Urban,General acute with emergency department,7404252,9.1,18.1,10.2,0.0,83.56,99.32,100.0
+Rural,Any hospital,2673079,20.2,33.3,21.2,0.16,26.97,83.97,99.33
+Rural,General acute with emergency department,2673079,21.7,35.6,22.7,0.16,22.92,79.1,99.2
+All,Any hospital,10077331,9.8,23.9,12.2,0.04,72.54,95.52,99.82
+All,General acute with emergency department,10077331,10.8,26.3,13.5,0.04,67.47,93.95,99.79
