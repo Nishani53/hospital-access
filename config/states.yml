@@ -7,6 +7,8 @@ queue:
     name: Michigan
     usps: MI
     fips: "26"
+    # states whose hospitals may be within reach (used to prioritise geocoding fixes)
+    neighbors: [OH, IN, IL, WI, MN]
 
 # Optional: Geofabrik extracts to use if automatic selection (from the Geofabrik index)
 # fails. Paths are relative to https://download.geofabrik.de/
@@ -19,4 +21,3 @@ extract_fallback:
     - north-america/us/wisconsin
     - north-america/us/minnesota
     - north-america/us/pennsylvania
-    - north-america/canada/ontario

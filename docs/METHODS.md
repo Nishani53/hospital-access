@@ -1,6 +1,6 @@
 # Methods
 
-Version `v0.1-pilot`. All parameters are in `config/settings.yml`; changing any of them requires a new version.
+Version `v0.2-michigan`. All parameters are in `config/settings.yml`; changing any of them requires a new version.
 
 ## 1. Conceptual basis
 
@@ -26,6 +26,23 @@ Differences from the wood-markets application:
 | Roads | OpenStreetMap via Geofabrik extracts (US states, Canadian provinces, Mexico) | Clipped to the state + 270 km buffer; filtered to `highway=*`, `route=ferry`, turn restrictions. |
 | Population | 2020 Census TIGER/Line `TABBLOCK20` (`POP20`, internal point) | Block population assigned to the hexagon containing the block's internal point. |
 
+## 2b. Study design choices (Michigan manuscript)
+
+- **Study population:** Michigan residents (2020 Census blocks). Percentages use the full state
+  population as the denominator; residents without road access count as not covered.
+- **Destinations:** all CMS hospitals in Michigan, **plus hospitals in neighbouring states**
+  (Ohio, Indiana, Illinois, Wisconsin, Minnesota) whose straight-line distance to the Michigan
+  boundary is within *R* = 260 km. Michigan residents are routed to them, so access near the
+  border is complete. Service areas are computed only for Michigan hospitals. Results are also
+  reported for Michigan hospitals only (`any_hospital_in_state_only`) to show the border effect.
+- **Canada:** Canadian roads are excluded from the routing network and Canadian hospitals are
+  not destinations. US residents rarely use Canadian hospitals (border crossing, insurance), and
+  OSRM cannot model border-crossing delays. This can be relaxed as a sensitivity analysis
+  (`include_canada: true`).
+- **Hospital groups:** from the CMS hospital type: general acute (Acute Care Hospitals), critical
+  access, children's, psychiatric, federal (VA/DoD), other. Main access results are reported for
+  (a) any hospital, (b) general acute incl. critical access, (c) (b) with an emergency department.
+
 ## 3. Grid
 
 - H3 resolution 8 (mean area ≈ 0.74 km², edge ≈ 0.46 km).
@@ -33,8 +50,11 @@ Differences from the wood-markets application:
   (`motorway … residential, living_street, service, road`; tracks and paths excluded) **and** its centre is within
   the straight-line reach *R* of at least one hospital of the state, where *R* = 120 min × 130 km/h / 60 = 260 km.
 - Hexagons whose centre snaps to a road more than 1,000 m away are dropped (`cells_not_snapped.parquet`).
-- Residents living in hexagons without a drivable road are reported in `grid_meta.json`
-  (`population_without_road_cell`).
+- Residents whose hexagon has no drivable road are moved to the nearest hexagon that has one
+  (searching up to 6 rings, about 5 km); the number moved and the population-weighted distance
+  are reported in `grid_meta.json`. Residents with no road hexagon within that distance (e.g.
+  islands without a car ferry) are reported as without road access.
+- `in_state` marks hexagons inside the state (1 km shoreline tolerance) or with residents.
 
 ## 4. Travel times
 
@@ -102,8 +122,8 @@ Before adding more states, check:
 ## 9. Known limitations
 
 Free-flow times (optimistic in congestion); no ED status or service lines; OSM errors (private/seasonal roads);
-passenger-only ferry islands not covered; one location per CCN; no air transport; Canadian/Mexican hospitals not
-included as destinations; residents counted only in processed states.
+passenger-only ferry islands not covered; one location per CCN; no air transport; Canadian hospitals and roads
+excluded; residents counted only in processed states; neighbouring-state hospitals have no service areas of their own.
 
 ## 10. Possible publications
 

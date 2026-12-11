@@ -166,10 +166,39 @@ def geocode_batch(df: pd.DataFrame, benchmark: str, chunk: int = 1000) -> pd.Dat
     return pd.DataFrame(results)
 
 
+CENSUS_ONELINE_URL = "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress"
+
+
+def geocode_one(address: str, usps: str, benchmark: str):
+    """Geocode one free-text address: Census Geocoder first, then OpenStreetMap Nominatim.
+    Returns (lat, lon, source) or None."""
+    try:
+        r = requests.get(CENSUS_ONELINE_URL, params={"address": address, "benchmark": benchmark, "format": "json"},
+                         timeout=60, headers={"User-Agent": UA})
+        r.raise_for_status()
+        matches = r.json().get("result", {}).get("addressMatches", [])
+        if matches:
+            c = matches[0]["coordinates"]
+            return float(c["y"]), float(c["x"]), "Override_address_census"
+    except Exception as e:  # noqa: BLE001
+        log.warning("Census one-line geocoder failed for %r: %s", address, e)
+    hit = _nominatim({"q": address}, usps)
+    if hit:
+        return hit[0], hit[1], "Override_address_osm"
+    return None
+
+
 def apply_overrides(df: pd.DataFrame) -> pd.DataFrame:
+    """Manual fixes from config/hospital_overrides.csv, per hospital (facility_id):
+      lat + lon   -> use these coordinates
+      address     -> geocode this address instead of the CMS one; several addresses can be
+                     given separated by '|' and are tried in order
+      exclude = 1 -> leave the hospital out
+    """
     df["exclude"] = False
     path = CONFIG / "hospital_overrides.csv"
-    ov = pd.read_csv(path, dtype={"facility_id": str})
+    ov = pd.read_csv(path, dtype={"facility_id": str, "address": str})
+    benchmark = settings()["census_geocoder_benchmark"]
     for r in ov.itertuples():
         m = df["facility_id"] == r.facility_id
         if not m.any():
@@ -178,7 +207,21 @@ def apply_overrides(df: pd.DataFrame) -> pd.DataFrame:
         if pd.notna(r.lat) and pd.notna(r.lon):
             df.loc[m, ["lat", "lon"]] = [float(r.lat), float(r.lon)]
             df.loc[m, "geocode_status"] = "Manual"
-        if str(r.exclude).strip().lower() in ("1", "true", "yes"):
+        elif pd.notna(getattr(r, "address", None)) and str(r.address).strip():
+            usps = df.loc[m, "state"].iloc[0]
+            for addr in [a.strip() for a in str(r.address).split("|") if a.strip()]:
+                hit = geocode_one(addr, usps, benchmark)
+                if hit:
+                    df.loc[m, ["lat", "lon"]] = [hit[0], hit[1]]
+                    df.loc[m, "geocode_status"] = hit[2]
+                    df.loc[m, "override_address_used"] = addr
+                    log.info("override address for %s geocoded: %s -> %.5f, %.5f (%s)",
+                             r.facility_id, addr, hit[0], hit[1], hit[2])
+                    break
+            else:
+                log.warning("NOT LOCATED: override address(es) for %s could not be geocoded: %s",
+                            r.facility_id, r.address)
+        if str(r.exclude).strip().lower() in ("1", "1.0", "true", "yes"):
             df.loc[m, "exclude"] = True
         if pd.notna(r.note):
             df.loc[m, "override_note"] = r.note
@@ -204,7 +247,7 @@ def _nominatim(params: dict, usps: str):
     return None
 
 
-def fill_missing(df: pd.DataFrame, first_state: str | None, minutes: float) -> int:
+def fill_missing(df: pd.DataFrame, first_state: str | None, minutes: float, priority: list | None = None) -> int:
     """Second try for addresses the Census geocoder could not match, using OpenStreetMap's
     Nominatim: (1) structured address, (2) hospital name + town (finds amenity=hospital),
     (3) free-text address. Hospitals of `first_state` go first; then others until `minutes`
@@ -215,11 +258,14 @@ def fill_missing(df: pd.DataFrame, first_state: str | None, minutes: float) -> i
     todo = df[df["lat"].isna() & ~df["fallback_tried"]].copy()
     if todo.empty:
         return 0
-    todo["first"] = todo["state"] != first_state
-    todo = todo.sort_values("first")
+    prio = [first_state] + [p for p in (priority or []) if p != first_state]
+    rank = {st: k for k, st in enumerate(prio)}
+    todo["rank"] = todo["state"].map(rank).fillna(len(prio))
+    todo = todo.sort_values("rank")
     stop, found = time.time() + minutes * 60, 0
     for idx, r in todo.iterrows():
-        if r["state"] != first_state and time.time() > stop:
+        # the state and its neighbours are always done; other states only while time remains
+        if r["state"] not in rank and time.time() > stop:
             break
         tries = [
             ("Nominatim_address", {"street": r["address"], "city": r["city"], "state": r["state"], "postalcode": r["zip"]}),
@@ -235,9 +281,9 @@ def fill_missing(df: pd.DataFrame, first_state: str | None, minutes: float) -> i
                 break
         df.loc[idx, "fallback_tried"] = True
     left = df[df["lat"].isna()]
-    log.info("fallback geocoding: found %s; still missing %s (%s in %s)", found, len(left),
-             int((left["state"] == first_state).sum()), first_state)
-    for r in left[left["state"] == first_state].itertuples():
+    log.info("fallback geocoding: found %s; still missing %s (%s in %s and its neighbours)", found, len(left),
+             int(left["state"].isin(prio).sum()), first_state)
+    for r in left[left["state"].isin(prio)].itertuples():
         log.warning("NOT LOCATED: %s %s, %s, %s -> add to config/hospital_overrides.csv",
                     r.facility_id, r.name, r.address, r.city)
     return found
@@ -260,10 +306,11 @@ def main():
     ap.add_argument("--fallback-minutes", type=float, default=15)
     args = ap.parse_args()
     cfg = settings()
-    usps = None
+    usps, neighbors = None, []
     if args.state:
         from .common import state_info
-        usps = state_info(args.state)["usps"]
+        info = state_info(args.state)
+        usps, neighbors = info["usps"], info.get("neighbors", [])
     meta_path = HOSPITALS_CSV.with_suffix(".meta.json")
     meta = read_json(meta_path, {})
     fresh = False
@@ -285,7 +332,7 @@ def main():
             "cms_modified": modified,
             "geocoder": f"U.S. Census Geocoder batch API, benchmark {cfg['census_geocoder_benchmark']}",
         }
-    fill_missing(df, usps, args.fallback_minutes)
+    fill_missing(df, usps, args.fallback_minutes, neighbors)
     df = apply_overrides(df)
     save(df, meta)
 

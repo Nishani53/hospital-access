@@ -39,6 +39,7 @@ H = pd.DataFrame([
     ["230003", "Test Psychiatric", "3 Elm St", "Okemos", "MI", "48864", "Psychiatric", "No", 42.7222, -84.4275],
     ["230004", "Test Jackson Medical", "4 Pine St", "Jackson", "MI", "49201", "Acute Care Hospitals", "Yes", 42.2459, -84.4013],
     ["360001", "Ohio Border Hospital", "5 Lake St", "Toledo", "OH", "43604", "Acute Care Hospitals", "Yes", 41.6528, -83.5379],
+    ["369999", "Fake Neighbour Hospital", "7 Line Rd", "Borderville", "OH", "43600", "Acute Care Hospitals", "Yes", 42.70, -84.95],
     ["360002", "Ohio Far Hospital", "6 High St", "Columbus", "OH", "43215", "Acute Care Hospitals", "Yes", 39.9612, -82.9988],
 ], columns=["facility_id", "name", "address", "city", "state", "zip", "hospital_type", "emergency_services", "lat", "lon"])
 H["county"] = None; H["phone"] = "555-0100"; H["ownership"] = "Test"; H["overall_rating"] = None
@@ -51,7 +52,13 @@ cells = sorted(h3.grid_disk(centre, 50))  # ~7,600 cells, radius ~45 km
 rng = np.random.default_rng(1)
 ll = np.array([h3.cell_to_latlng(c) for c in cells])
 pop = rng.poisson(30, len(cells))
-pd.DataFrame({"cell": cells, "lat": ll[:, 0], "lon": ll[:, 1], "pop": pop}).to_parquet(TMP / "work" / "michigan" / "cells.parquet")
+# fake "state" = a box east of lon -84.85; cells west of it are "across the border" (no residents)
+import geopandas as gpd
+from shapely.geometry import box
+gpd.GeoDataFrame(geometry=[box(-84.85, 42.2, -84.0, 43.2)], crs="EPSG:4326").to_file(TMP / "work" / "michigan" / "state.geojson", driver="GeoJSON")
+instate = ll[:, 1] > -84.85
+pop = np.where(instate, pop, 0)
+pd.DataFrame({"cell": cells, "lat": ll[:, 0], "lon": ll[:, 1], "pop": pop, "in_state": instate}).to_parquet(TMP / "work" / "michigan" / "cells.parquet")
 json.dump({"h3_resolution": 8, "cells": len(cells), "state_population_2020": int(pop.sum() * 1.02)},
           open(TMP / "work" / "michigan" / "grid_meta.json", "w"))
 
@@ -84,17 +91,27 @@ finally:
 
 # --- checks ---
 t = pd.read_parquet(TMP / "work" / "michigan" / "times.parquet")
-assert set(t["facility_id"]) <= {"230001", "230002", "230003", "230004"}, "only MI hospitals routed"
+assert "360002" not in set(t["facility_id"]), "far hospital must not be reachable"
+cells_df = pd.read_parquet(TMP / "work" / "michigan" / "cells.parquet")
+nb = t[t["facility_id"] == "369999"]
+assert len(nb) > 0, "border hospital must be routed"
+assert nb["cell"].isin(set(cells_df.loc[cells_df["in_state"], "cell"])).all(), "border hospital only from in-state cells"
+import geopandas as gpd
+sa = gpd.read_file(TMP / "work" / "michigan" / "service_areas.gpkg")
+assert "369999" not in set(sa["facility_id"]), "no service area for border hospitals"
 assert t["minutes"].max() <= 120
 summ = json.load(open(TMP / "work" / "michigan" / "state_summary.json"))
-cov = [c["pct_any_hospital"] for c in summ["coverage_by_band"]]
+cov = [c["pct"] for c in summ["coverage_by_band"] if c["group"] == "any_hospital"]
+only = [c["pct"] for c in summ["coverage_by_band"] if c["group"] == "any_hospital_in_state_only"]
+assert all(a >= b for a, b in zip(cov, only)), "border hospitals can only add access"
+print("border hospitals used:", summ["border_hospitals_used"], summ["border_hospitals_by_state"])
 assert cov == sorted(cov), "coverage must grow with the band"
 stats = pd.read_csv(TMP / "work" / "michigan" / "hospital_band_stats.csv")
 for hid, g in stats.groupby("facility_id"):
     assert g.sort_values("band_min")["area_km2"].is_monotonic_increasing, hid
 site = TMP / "_site" / "data"
 hs = json.load(open(site / "hospitals.json"))
-assert len(hs) == 4
+assert len(hs) == 6 and sum(h["border"] for h in hs) == 2, [ (h["id"],h["border"]) for h in hs]
 lk = {}
 for f in (site / "lookup").glob("*.json"):
     lk.update(json.load(open(f)))

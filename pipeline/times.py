@@ -22,7 +22,7 @@ import numpy as np
 import pandas as pd
 import requests
 
-from .common import haversine_km, load_hospitals, log, reach_km, settings, state_dir, state_info, write_json
+from .common import destination_hospitals, haversine_km, log, reach_km, settings, state_dir, state_info, write_json
 
 _local = threading.local()
 
@@ -60,36 +60,48 @@ def osrm_table(base: str, src: np.ndarray, dst: np.ndarray):
     raise RuntimeError("OSRM table failed repeatedly")
 
 
+def _route(cfg, src_cells, src_ll, dst_ids, dst_ll, rows, snapped_out, hsnap, record_snap):
+    bs, bd = cfg["batch_sources"], cfg["batch_destinations"]
+    for i in range(0, len(src_ll), bs):
+        src = src_ll[i:i + bs]
+        sc = src_cells[i:i + bs]
+        for j in range(0, len(dst_ll), bd):
+            mins, ssnap, dsnap = osrm_table(cfg["osrm_url"], src, dst_ll[j:j + bd])
+            for k, hid in enumerate(dst_ids[j:j + bd]):
+                hsnap[hid] = float(dsnap[k])
+            ok_src = ssnap <= cfg["snap_max_m"]
+            if j == 0 and record_snap:
+                snapped_out += [(c, float(x)) for c, x, ok in zip(sc, ssnap, ok_src) if not ok]
+            si, hj = np.nonzero((mins <= cfg["max_minutes"]) & ok_src[:, None])
+            for a, b in zip(si, hj):
+                rows.append((sc[a], dst_ids[j + b], round(float(mins[a, b]), 1)))
+
+
 def run_group(gid, cells: pd.DataFrame, hosp: pd.DataFrame, cfg: dict, out_dir):
-    """Route one group of nearby cells to every hospital that could be within reach."""
+    """Route one group of nearby cells.
+    - every cell -> in-state hospitals within reach (full service areas)
+    - in-state cells only -> border hospitals within reach (complete access for residents)"""
     lat, lon = cells["lat"].to_numpy(), cells["lon"].to_numpy()
     clat, clon = lat.mean(), lon.mean()
     radius = haversine_km(lat, lon, clat, clon).max()
     d = haversine_km(hosp["lat"].to_numpy(), hosp["lon"].to_numpy(), clat, clon)
     cand = hosp[d <= reach_km(cfg) + radius]
     rows, snapped_out, hsnap = [], [], {}
-    if not cand.empty:
-        src_all = cells[["lat", "lon"]].to_numpy()
-        dst_all = cand[["lat", "lon"]].to_numpy()
-        ids = cand["facility_id"].to_numpy()
-        bs, bd = cfg["batch_sources"], cfg["batch_destinations"]
-        for i in range(0, len(src_all), bs):
-            src = src_all[i:i + bs]
-            src_cells = cells["cell"].to_numpy()[i:i + bs]
-            for j in range(0, len(dst_all), bd):
-                mins, ssnap, dsnap = osrm_table(cfg["osrm_url"], src, dst_all[j:j + bd])
-                for k, hid in enumerate(ids[j:j + bd]):
-                    hsnap[hid] = float(dsnap[k])
-                ok_src = ssnap <= cfg["snap_max_m"]
-                if j == 0:
-                    snapped_out += [(c, float(s)) for c, s, ok in zip(src_cells, ssnap, ok_src) if not ok]
-                si, hj = np.nonzero((mins <= cfg["max_minutes"]) & ok_src[:, None])
-                for a, b in zip(si, hj):
-                    rows.append((src_cells[a], ids[j + b], round(float(mins[a, b]), 1)))
+    own = cand[cand["in_state"]]
+    border = cand[~cand["in_state"]]
+    if not own.empty:
+        _route(cfg, cells["cell"].to_numpy(), cells[["lat", "lon"]].to_numpy(),
+               own["facility_id"].to_numpy(), own[["lat", "lon"]].to_numpy(), rows, snapped_out, hsnap, True)
+    res_cells = cells[cells["in_state"]] if "in_state" in cells else cells
+    if not border.empty and not res_cells.empty:
+        _route(cfg, res_cells["cell"].to_numpy(), res_cells[["lat", "lon"]].to_numpy(),
+               border["facility_id"].to_numpy(), border[["lat", "lon"]].to_numpy(), rows, snapped_out, hsnap,
+               own.empty)
     df = pd.DataFrame(rows, columns=["cell", "facility_id", "minutes"])
     df["minutes"] = df["minutes"].astype("float32")
     df.to_parquet(out_dir / f"{gid}.parquet", index=False)
-    pd.DataFrame(snapped_out, columns=["cell", "snap_m"]).to_parquet(out_dir / f"{gid}.snapout.parquet", index=False)
+    pd.DataFrame(snapped_out, columns=["cell", "snap_m"]).drop_duplicates("cell") \
+        .to_parquet(out_dir / f"{gid}.snapout.parquet", index=False)
     return gid, len(df), hsnap
 
 
@@ -105,7 +117,9 @@ def main():
     chunks.mkdir(exist_ok=True)
 
     cells = pd.read_parquet(sdir / "cells.parquet")
-    hosp = load_hospitals(info["usps"])
+    hosp = destination_hospitals(args.state, cfg)
+    log.info("destinations: %s hospitals in %s, %s border hospitals in other states",
+             int(hosp["in_state"].sum()), info["usps"], int((~hosp["in_state"]).sum()))
     cells["group"] = [h3.cell_to_parent(c, 5) for c in cells["cell"]]
     groups = sorted(cells["group"].unique())
     done = {p.stem for p in chunks.glob("*.parquet") if not p.stem.endswith(".snapout")}

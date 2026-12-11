@@ -114,22 +114,62 @@ def main():
     df["lat"], df["lon"] = ll[:, 0], ll[:, 1]
 
     pop = block_population(cfg, info["fips"], res)
-    df = df.merge(pop, on="cell", how="left")
+    state_pop = int(pop["pop"].sum())
+    road = set(cells)
+    on_grid = pop[pop["cell"].isin(road)]
+    off_grid = pop[~pop["cell"].isin(road)]
+    moved, unplaced = reassign_to_nearest_road_cell(off_grid, road, max_rings=cfg.get("pop_max_rings", 6))
+    allpop = pd.concat([on_grid, moved[["cell", "pop"]]]).groupby("cell", as_index=False)["pop"].sum()
+    df = df.merge(allpop, on="cell", how="left")
     df["pop"] = df["pop"].fillna(0).astype(int)
-    in_state_pop = int(pop["pop"].sum())
-    off_grid = pop[~pop["cell"].isin(set(cells))]
+
+    # in_state: hexagon centre inside the state (1 km tolerance for shorelines) or has residents
+    st = gpd.read_file(sdir / "state.geojson").to_crs("EPSG:5070").buffer(1000).to_crs("EPSG:4326").union_all()
+    inside = gpd.GeoSeries(gpd.points_from_xy(df["lon"], df["lat"]), crs="EPSG:4326").within(st).to_numpy()
+    df["in_state"] = inside | (df["pop"] > 0)
+
     df.to_parquet(out, index=False)
-    # population living in hexagons with no drivable road (islands without car ferries, remote camps)
-    off_grid.to_parquet(sdir / "pop_without_road_cell.parquet", index=False)
+    moved.to_parquet(sdir / "pop_moved_to_road_cell.parquet", index=False)
+    unplaced.to_parquet(sdir / "pop_without_road_access.parquet", index=False)
+    w = moved["pop"].to_numpy()
     write_json(sdir / "grid_meta.json", {
         "h3_resolution": res,
         "cells": len(df),
-        "state_population_2020": in_state_pop,
-        "population_in_road_cells": int(df["pop"].sum()),
-        "population_without_road_cell": int(off_grid["pop"].sum()),
+        "cells_in_state": int(df["in_state"].sum()),
+        "state_population_2020": state_pop,
+        "population_in_road_cells": int(on_grid["pop"].sum()),
+        "population_moved_to_nearest_road_cell": int(w.sum()),
+        "moved_distance_km_mean_popweighted": round(float((moved["moved_km"] * w).sum() / w.sum()), 2) if w.sum() else 0,
+        "moved_distance_km_max": round(float(moved["moved_km"].max()), 2) if len(moved) else 0,
+        "population_without_road_access": int(unplaced["pop"].sum()),
+        "note": ("Residents whose hexagon has no drivable road were moved to the nearest hexagon with one "
+                 "(within pop_max_rings rings, ~0.9 km per ring). Residents farther away "
+                 "(e.g. islands without a car ferry) are reported as without road access."),
     })
-    log.info("grid: %s cells; %.2f%% of %s residents live in a road cell",
-             f"{len(df):,}", 100 * df["pop"].sum() / max(in_state_pop, 1), info["usps"])
+    log.info("grid: %s cells; residents: %s in road cells, %s moved to the nearest road cell, %s without road access",
+             f"{len(df):,}", f"{int(on_grid['pop'].sum()):,}", f"{int(w.sum()):,}", f"{int(unplaced['pop'].sum()):,}")
+
+
+def reassign_to_nearest_road_cell(off: pd.DataFrame, road: set, max_rings: int = 6):
+    """Move population from hexagons without a road to the nearest hexagon that has one."""
+    rows, left = [], []
+    for c, p in zip(off["cell"], off["pop"]):
+        lat0, lon0 = h3.cell_to_latlng(c)
+        best = None
+        for k in range(1, max_rings + 1):
+            cand = [x for x in h3.grid_ring(c, k) if x in road]
+            if cand:
+                d = [float(haversine_km(lat0, lon0, *h3.cell_to_latlng(x))) for x in cand]
+                m = int(np.argmin(d))
+                best = (cand[m], d[m])
+                break
+        if best:
+            rows.append((c, best[0], int(p), round(best[1], 3)))
+        else:
+            left.append((c, int(p)))
+    moved = pd.DataFrame(rows, columns=["from_cell", "cell", "pop", "moved_km"])
+    unplaced = pd.DataFrame(left, columns=["cell", "pop"])
+    return moved, unplaced
 
 
 if __name__ == "__main__":

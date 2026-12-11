@@ -1,7 +1,7 @@
 # Global settings for the Hospital Access pipeline.
 # Changing any value here changes the results, so bump `version` when you do.
 
-version: v0.1-pilot
+version: v0.2-michigan
 
 # Travel-time bands (minutes, one-way, patient -> hospital)
 bands_min: [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120]
@@ -12,6 +12,14 @@ max_minutes: 120
 #   - how far past the state border the road network must extend
 # 130 km/h is above every posted US limit in the study area, so the bound is safe.
 max_speed_kmh: 130
+
+# Study design (see docs/METHODS.md)
+# Hospitals in OTHER states within reach of the state are destinations for the state's
+# residents, so access near borders is complete. Their own service areas are not computed.
+include_border_hospitals: true
+# Canadian roads are left out of the routing network (OSRM cannot model border crossings),
+# and Canadian hospitals are not destinations.
+include_canada: false
 
 # Road network = state + this buffer (km). Must be >= max_minutes/60 * max_speed_kmh (=260).
 network_buffer_km: 270
@@ -49,6 +57,7 @@ geofabrik_base_url: https://download.geofabrik.de
 # Website data
 lookup_parent_res: 4      # browser lookup files are split by H3 res-4 parent (~1,770 km2 each)
 access_layer_res: 6       # "drive time to nearest hospital" overview layer (~36 km2 hexagons)
+overlap_layer_res: 7     # "how many hospitals within X minutes" layer (~5 km2 hexagons)
 simplify_deg: 0.0008      # polygon simplification for the web (~80 m)
 
 # Time budget for one GitHub Actions job (minutes). Jobs are killed at 360.

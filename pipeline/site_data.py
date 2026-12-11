@@ -31,7 +31,7 @@ import h3
 import numpy as np
 import pandas as pd
 
-from .common import PROGRESS, ROOT, WORK, haversine_km, load_hospitals, log, read_json, settings, states_config, write_json
+from .common import PROGRESS, ROOT, WORK, haversine_km, hospital_category, load_hospitals, log, read_json, settings, states_config, write_json
 
 SITE = Path(__import__("os").environ.get("HA_SITE", ROOT / "_site"))
 
@@ -114,6 +114,10 @@ def main():
                       else load_hospitals(queue[sid]["usps"]))
     hosp = pd.concat(frames, ignore_index=True) if frames else all_h.iloc[0:0]
     hosp = hosp.drop_duplicates("facility_id").reset_index(drop=True)
+    if "in_state" not in hosp:
+        hosp["in_state"] = hosp["state"].isin(usps_done)
+    hosp["in_state"] = hosp["in_state"].astype(str).str.lower().isin(["true", "1"])
+    hosp["category"] = hosp["hospital_type"].map(hospital_category)
     hosp["i"] = np.arange(len(hosp))
     idx = dict(zip(hosp["facility_id"], hosp["i"]))
 
@@ -128,6 +132,9 @@ def main():
         "rating": clean(getattr(r, "overall_rating", None)),
         "lat": round(float(r.lat), 6), "lon": round(float(r.lon), 6),
         "snap_m": None if pd.isna(getattr(r, "snap_m", np.nan)) else round(float(r.snap_m)),
+        "category": r.category,
+        # border hospital: in a neighbouring state, used as a destination for residents only
+        "border": not bool(r.in_state),
     } for r in hosp.itertuples()], indent=None)
 
     # ---------- service areas ----------
@@ -150,23 +157,37 @@ def main():
     times["h"] = times["facility_id"].map(idx).astype(int)
     cells = times["cell"].unique()
 
-    unproc = all_h[~all_h["state"].isin(usps_done)]
+    # Residents' hexagons (inside a processed state) were routed to border hospitals too;
+    # other hexagons only to the processed states' own hospitals.
+    res_cells = set()
+    for d in sources.values():
+        cp = d / "cells.parquet"
+        if cp.exists():
+            cdf = pd.read_parquet(cp)
+            sel = cdf["in_state"] if "in_state" in cdf else cdf["pop"] > 0
+            res_cells |= set(cdf.loc[sel, "cell"])
+    dest_ids = set(hosp["facility_id"])
+    own_ids = set(hosp.loc[hosp["in_state"], "facility_id"])
     speed = cfg["max_speed_kmh"]
     p6 = pd.Series([h3.cell_to_parent(c, 6) for c in cells], index=cells)
-    complete_to = {}
-    if len(unproc):
-        u6 = p6.unique()
-        ll = np.array([h3.cell_to_latlng(p) for p in u6])
+    u6 = p6.unique()
+    ll = np.array([h3.cell_to_latlng(p) for p in u6]) if len(u6) else np.zeros((0, 2))
+
+    def bound_minutes(missing: pd.DataFrame) -> dict:
+        """complete_to per res-6 parent, from the nearest hospital NOT routed for that hexagon."""
+        if missing.empty or not len(u6):
+            return {p: cfg["max_minutes"] for p in u6}
         best = np.full(len(u6), np.inf)
-        ulat, ulon = unproc["lat"].to_numpy(), unproc["lon"].to_numpy()
+        ulat, ulon = missing["lat"].to_numpy(), missing["lon"].to_numpy()
         for k in range(0, len(ulat), 200):
             dd = haversine_km(ll[:, :1], ll[:, 1:], ulat[None, k:k + 200], ulon[None, k:k + 200])
             best = np.minimum(best, dd.min(axis=1))
         bound = np.clip((best - 6.0) / speed * 60.0, 0, cfg["max_minutes"])  # 6 km = res-6 parent margin
-        b6 = dict(zip(u6, np.floor(bound).astype(int)))
-        complete_to = {c: b6[p6[c]] for c in cells}
-    else:
-        complete_to = {c: cfg["max_minutes"] for c in cells}
+        return dict(zip(u6, np.floor(bound).astype(int)))
+
+    b_res = bound_minutes(all_h[~all_h["facility_id"].isin(dest_ids)])
+    b_other = bound_minutes(all_h[~all_h["facility_id"].isin(own_ids)])
+    complete_to = {c: (b_res if c in res_cells else b_other)[p6[c]] for c in cells}
 
     shards: dict[str, dict] = defaultdict(dict)
     res_lookup = cfg["lookup_parent_res"]

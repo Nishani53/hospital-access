@@ -120,3 +120,51 @@ def load_hospitals(state_usps: str | None = None, geocoded_only: bool = True):
     if state_usps:
         df = df[df["state"] == state_usps]
     return df.reset_index(drop=True)
+
+
+# ---------------------------------------------------------------- hospitals for a state run
+CATEGORY = {
+    "Acute Care Hospitals": "general_acute",
+    "Critical Access Hospitals": "critical_access",
+    "Childrens": "childrens",
+    "Psychiatric": "psychiatric",
+    "Acute Care - Veterans Administration": "federal",
+    "Acute Care - Department of Defense": "federal",
+}
+
+
+def hospital_category(hospital_type) -> str:
+    return CATEGORY.get(str(hospital_type).strip(), "other")
+
+
+def is_er(v) -> bool:
+    return str(v).strip().lower() in ("yes", "true", "y")
+
+
+def destination_hospitals(state_id: str, cfg: dict | None = None):
+    """Hospitals routed in a state's run.
+
+    in_state = True : hospitals located in the state. They get full service areas, and every
+                      grid cell (also cells across the border) is routed to them.
+    in_state = False: hospitals in other states within straight-line reach of the state
+                      boundary (only if include_border_hospitals). Only the state's own
+                      residents (cells inside the state) are routed to them, so access for
+                      residents near the border is complete. No service areas are made for them.
+    """
+    import geopandas as gpd
+
+    cfg = cfg or settings()
+    info = state_info(state_id)
+    allh = load_hospitals()
+    allh["in_state"] = allh["state"] == info["usps"]
+    allh["category"] = allh["hospital_type"].map(hospital_category)
+    allh["er"] = allh["emergency_services"].map(is_er)
+    if not cfg.get("include_border_hospitals", False):
+        return allh[allh["in_state"]].reset_index(drop=True)
+    state = gpd.read_file(state_dir(state_id) / "state.geojson").to_crs("EPSG:5070")
+    pts = gpd.GeoSeries(gpd.points_from_xy(allh["lon"], allh["lat"]), crs="EPSG:4326").to_crs("EPSG:5070")
+    dist_km = pts.distance(state.geometry.union_all()).to_numpy() / 1000
+    keep = allh["in_state"].to_numpy() | (dist_km <= reach_km(cfg))
+    out = allh[keep].copy()
+    out["km_to_state"] = dist_km[keep].round(1)
+    return out.reset_index(drop=True)

@@ -55,7 +55,8 @@ def choose_extracts(cfg: dict, state_id: str, buf: gpd.GeoDataFrame) -> list[str
     try:
         idx_path = download(cfg["geofabrik_index_url"], WORK / "cache" / "geofabrik-index-v1.json")
         idx = gpd.read_file(idx_path)
-        keep = idx[(idx["parent"].isin(["us", "canada"])) | (idx["id"] == "mexico")]
+        parents = ["us", "canada"] if cfg.get("include_canada", False) else ["us"]
+        keep = idx[idx["parent"].isin(parents) | ((idx["id"] == "mexico") & cfg.get("include_canada", False))]
         hits = keep[keep.intersects(buf.geometry.iloc[0])]
         base = cfg["geofabrik_base_url"].rstrip("/") + "/"
         paths = []

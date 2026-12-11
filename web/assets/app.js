@@ -10,20 +10,21 @@
   const blueExpr = (prop) => ["step", ["get", prop], BLUE[0],
     ...BANDS.slice(0, -1).flatMap((b, k) => [b + 0.0001, BLUE[k + 1]])];
 
-  // Overlap: number of hospitals reachable within the chosen time. One-hue orange ramp,
-  // more hospitals = darker (validated ordinal ramp).
+  // Overlap: number of hospitals reachable within the chosen time. Viridis colour scale
+  // (perceptually uniform, colour-blind safe, prints in greyscale): yellow = 1 hospital,
+  // dark purple = 20 or more.
   const OVERLAP = [
-    { from: 1, label: "1", color: "#f6a26c" },
-    { from: 2, label: "2", color: "#f47230" },
-    { from: 3, label: "3–4", color: "#d0551a" },
-    { from: 5, label: "5–9", color: "#a8410f" },
-    { from: 10, label: "10–19", color: "#7f300b" },
-    { from: 20, label: "20+", color: "#561f06" },
+    { from: 1, label: "1", color: "#FDE725" },
+    { from: 2, label: "2", color: "#7AD151" },
+    { from: 3, label: "3–4", color: "#22A884" },
+    { from: 5, label: "5–9", color: "#2A788E" },
+    { from: 10, label: "10–19", color: "#414487" },
+    { from: 20, label: "20+", color: "#440154" },
   ];
   const INCOMPLETE = "#b8bcc4";
   // Outline colours for selected hospitals (fixed order, never cycled; max 8)
   const SEL_COLORS = ["#257de0", "#00b894", "#6a4ce2", "#ee7fac", "#008a17", "#f2a600", "#ec4647", "#37474f"];
-  const SEL_FILL = "#f47230";   // same light fill for every selected area: overlaps add up and get darker
+  const SEL_FILL = "#2A788E";   // same light fill for every selected area: overlaps add up and get darker
   const MAX_SEL = SEL_COLORS.length;
 
   const S = {
@@ -58,8 +59,9 @@
   });
   map.addControl(new maplibregl.NavigationControl(), "top-right");
   // Metric scale (SI, as in the publications), with miles underneath for US readers
-  map.addControl(new maplibregl.ScaleControl({ unit: "metric", maxWidth: 120 }), "bottom-right");
+  // (in this corner the control added last sits on top, so miles are added first)
   map.addControl(new maplibregl.ScaleControl({ unit: "imperial", maxWidth: 120 }), "bottom-right");
+  map.addControl(new maplibregl.ScaleControl({ unit: "metric", maxWidth: 120 }), "bottom-right");
 
   async function getJSON(url) {
     const r = await fetch(url);
@@ -102,16 +104,19 @@
       type: "FeatureCollection",
       features: S.hospitals.map((h) => ({ type: "Feature", id: h.i,
         geometry: { type: "Point", coordinates: [h.lon, h.lat] },
-        properties: { id: h.id, name: h.name, er: h.er } })) } });
+        properties: { id: h.id, name: h.name, er: h.er, border: !!h.border } })) } });
     map.addLayer({ id: "hosp-pt", type: "circle", source: "hosp",
       paint: {
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 5, 3.5, 10, 7, 14, 9],
         "circle-color": ["case",
           ["boolean", ["feature-state", "hit"], false], "#c62828",
           ["!=", ["feature-state", "sel"], null], ["to-color", ["feature-state", "sel"]],
+          ["get", "border"], "#ffffff",
           "#37474f"],
         "circle-opacity": ["case", ["boolean", ["feature-state", "dim"], false], 0.25, 1],
-        "circle-stroke-color": "#ffffff", "circle-stroke-width": 2 } });
+        // hospitals in neighbouring states: hollow dots
+        "circle-stroke-color": ["case", ["get", "border"], "#37474f", "#ffffff"],
+        "circle-stroke-width": 2 } });
     map.addLayer({ id: "hosp-label", type: "symbol", source: "hosp", minzoom: 9,
       layout: { "text-field": ["get", "name"], "text-size": 11, "text-offset": [0, 1.1], "text-anchor": "top", "text-optional": true },
       paint: { "text-color": "#263238", "text-halo-color": "#fff", "text-halo-width": 1.5 } });
@@ -120,7 +125,7 @@
     map.on("mouseenter", "hosp-pt", (e) => {
       map.getCanvas().style.cursor = "pointer";
       const h = S.byId.get(e.features[0].properties.id);
-      popup.setLngLat([h.lon, h.lat]).setHTML(`<strong>${esc(h.name)}</strong><br>${esc(h.city)}, ${esc(h.state)} · ${esc(h.type || "")}${h.er ? " · ER" : ""}<br><em>Click to show its service area</em>`).addTo(map);
+      popup.setLngLat([h.lon, h.lat]).setHTML(`<strong>${esc(h.name)}</strong><br>${esc(h.city)}, ${esc(h.state)} · ${esc(h.type || "")}${h.er ? " · ER" : ""}<br><em>${h.border ? "Neighbouring state: counted as a destination for residents of the processed state" : "Click to show its service area"}</em>`).addTo(map);
     });
     map.on("mouseleave", "hosp-pt", () => { map.getCanvas().style.cursor = ""; popup.remove(); });
 
@@ -270,7 +275,7 @@
     list.innerHTML = rows.map(([h, m]) => `
       <li data-id="${esc(h.id)}">
         <div class="top"><span class="name">${esc(h.name)}</span><span class="mins">${Math.round(m)} min</span></div>
-        <div class="meta">${h.er ? '<span class="tag er">ER</span>' : ""}<span class="tag">${esc(h.type || "Hospital")}</span>${esc(h.address)}, ${esc(h.city)}</div>
+        <div class="meta">${h.er ? '<span class="tag er">ER</span>' : ""}<span class="tag">${esc(h.type || "Hospital")}</span>${esc(h.address)}, ${esc(h.city)}${h.border ? ", " + esc(h.state) : ""}</div>
         <div class="links">
           <a href="https://www.google.com/maps/dir/?api=1&origin=${o.lat},${o.lon}&destination=${h.lat},${h.lon}" target="_blank" rel="noopener">Google Maps</a>
           <a href="https://maps.apple.com/?saddr=${o.lat},${o.lon}&daddr=${h.lat},${h.lon}" target="_blank" rel="noopener">Apple Maps</a>
@@ -318,6 +323,13 @@
   async function addHospital(id, fit) {
     const h = S.byId.get(id);
     if (!h) return;
+    if (h.border) {
+      setView("selected");
+      $("hosp-card").innerHTML = `<p class="msg warn"><strong>${esc(h.name)}</strong> (${esc(h.city)}, ${esc(h.state)}) is in a neighbouring state.
+        It is included as a destination for residents of the processed state, so it appears in "Hospitals near me" and in the overlap counts,
+        but its own service area is computed only when ${esc(h.state)} is processed.</p>`;
+      return;
+    }
     if (!S.sel.some((s) => s.h.id === id)) {
       if (S.sel.length >= MAX_SEL) S.sel.shift();
       const used = new Set(S.sel.map((s) => s.col));
