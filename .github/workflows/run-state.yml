@@ -146,8 +146,9 @@ jobs:
           gh release delete "$TAG" -y --cleanup-tag 2>/dev/null || true
           gh release create "$TAG" --title "$S $V" --notes "$NOTES" \
             "$D/times.parquet" "$D/cells.parquet" "$D/service_areas.gpkg" \
-            "$D/hospital_band_stats.csv" "$D/state_summary.json" "$D/hospitals_$S.csv" \
-            "$D/cells_not_snapped.parquet" "$D/run_metadata.tar.gz"
+            "$D/hospital_band_stats.csv" "$D/coverage_by_band.csv" "$D/state_summary.json" "$D/hospitals_$S.csv" \
+            "$D/cells_not_snapped.parquet" "$D/pop_moved_to_road_cell.parquet" "$D/pop_without_road_access.parquet" \
+            "$D/run_metadata.tar.gz"
 
       - name: Update progress
         if: always() && steps.pick.outputs.state != ''
