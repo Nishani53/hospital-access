@@ -157,6 +157,13 @@ Test without internet or Docker (fake hospitals, fake roads):
 python tests/run_synthetic.py
 ```
 
+## Manuscript analyses
+
+After a state's pipeline run is finished, run **Actions → Run analysis** (state `michigan`). It produces
+all manuscript tables and figures: validation against OpenTimes, sensitivity checks, capacity-adjusted
+access (2SFCA), equity (ACS), hospital closures since 2015, and competition/overlap. Results go to
+`results/<state>/` and to the release `results-<state>-<version>`. Details: [docs/ANALYSIS.md](docs/ANALYSIS.md).
+
 ## Expanding beyond the pilot
 
 1. Check the Michigan results (see "Pilot checklist" in [docs/METHODS.md](docs/METHODS.md)).
