@@ -31,7 +31,9 @@ baseline_date: "2015-01-01"
 pos_packages:                          # catalog.data.gov packages of the CMS Provider of Services file
   - provider-of-services-file-hospital-non-hospital-facilities-f216f
   - provider-of-services-file-hospital-non-hospital-facilities-e15f2
-pos_csv_url: ""                        # optional: paste a POS CSV URL here to skip automatic lookup
+pos_api_url: ""                        # optional: a CMS data-API URL of one POS release (skips the lookup)
+pos_api_fallback: "https://data.cms.gov/data-api/v1/dataset/4bdd6342-510f-42fd-9a75-3068e84d80ec/data"   # 2025-04-02 release
+pos_csv_url: ""                        # optional: a downloaded POS CSV instead of the API
 same_site_m: 300                       # a terminated and a current hospital this close = CCN change, not a closure
 
 # ---------------------------------------------------------------- equity (American Community Survey)

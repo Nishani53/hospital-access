@@ -376,8 +376,10 @@ def t8_2sfca(c: Ctx):
     wts = {int(k): float(v) for k, v in c.acfg["e2sfca_weights"].items()}
     d0 = c.acfg["e2sfca_catchment_min"]
     sup_ids = c.ids["general_acute_incl_cah"] & c.ids["any_hospital_in_state_only"]
-    beds = c.hosp_beds.reindex(list(sup_ids)).dropna()
+    beds = pd.to_numeric(c.hosp_beds.reindex(list(sup_ids)), errors="coerce").dropna()
     beds = beds[beds > 0]
+    if beds.empty:
+        raise RuntimeError("no bed counts (Provider of Services file not available); 2SFCA needs beds")
     # demand: in-state residents + residents of neighbouring states in hexagons near the border
     pop_cell = pd.Series(c.w, index=c.b.index).groupby(c.b["cell"]).sum()
     res = c.cfg["h3_resolution"]
@@ -391,7 +393,7 @@ def t8_2sfca(c: Ctx):
     t = c.times[c.times["facility_id"].isin(set(beds.index)) & (c.times["minutes"] <= d0)].copy()
     edges = sorted(wts)
     t["w"] = pd.cut(t["minutes"], [0] + edges, labels=[wts[e] for e in edges], include_lowest=True).astype(float)
-    t["pop"] = t["cell"].map(pop_cell).fillna(0)
+    t["pop"] = pd.to_numeric(t["cell"].map(pop_cell), errors="coerce").fillna(0).astype(float)
     demand = (t["pop"] * t["w"]).groupby(t["facility_id"]).sum()
     ratio = (beds / demand).replace([np.inf], np.nan).fillna(0)
     t["r"] = t["facility_id"].map(ratio) * t["w"]

@@ -6,6 +6,7 @@ Tests put small synthetic files in that folder to run without internet.
 from __future__ import annotations
 
 import io
+import os
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -110,12 +111,30 @@ def acs_tracts(fips: str, year: int) -> pd.DataFrame:
         return pd.read_parquet(p)
     cols = sorted({v for vs in ACS_VARS.values() for v in vs})
     url = acfg()["acs_url"].format(year=year)
+    key = os.environ.get("CENSUS_API_KEY", "").strip()
     frames = []
     for k in range(0, len(cols), 45):  # API limit: 50 variables per call
-        r = requests.get(url, params={"get": ",".join(cols[k:k + 45]), "for": "tract:*", "in": f"state:{fips}"},
-                         timeout=180, headers={"User-Agent": UA})
-        r.raise_for_status()
-        j = r.json()
+        j = None
+        for geo in ({"for": "tract:*", "in": f"state:{fips}"}, {"for": "tract:*", "in": [f"state:{fips}", "county:*"]}):
+            params = {"get": ",".join(cols[k:k + 45]), **geo}
+            if key:
+                params["key"] = key
+            for attempt in range(1, 4):
+                r = requests.get(url, params=params, timeout=180, headers={"User-Agent": UA})
+                try:
+                    r.raise_for_status()
+                    j = r.json()
+                    break
+                except Exception:  # noqa: BLE001
+                    log.warning("ACS request failed (status %s, attempt %s): %s", r.status_code, attempt,
+                                r.text[:300].replace("\n", " "))
+                    import time
+                    time.sleep(10 * attempt)
+            if j:
+                break
+        if not j:
+            raise RuntimeError("Census API gave no data. Add a free Census API key as the repository secret "
+                               "CENSUS_API_KEY (https://api.census.gov/data/key_signup.html) and run again.")
         df = pd.DataFrame(j[1:], columns=j[0])
         df["tract"] = df["state"] + df["county"] + df["tract"]
         frames.append(df.drop(columns=["state", "county"]).set_index("tract"))
@@ -173,29 +192,62 @@ POS_ALIASES = {
 }
 
 
-def _pos_url() -> tuple[str, str]:
+def _pos_api_url() -> tuple[str, str]:
+    """Latest Provider of Services release on the CMS data API (listed in the catalog.data.gov packages)."""
     c = acfg()
-    if c.get("pos_csv_url"):
-        return c["pos_csv_url"], "configured"
+    if c.get("pos_api_url"):
+        return c["pos_api_url"], "configured"
     best = None
     for pkg in c["pos_packages"]:
         try:
-            j = requests.get("https://catalog.data.gov/api/3/action/package_show", params={"id": pkg},
-                             timeout=60, headers={"User-Agent": UA}).json()
+            r = requests.get("https://catalog.data.gov/api/3/action/package_show", params={"id": pkg},
+                             timeout=60, headers={"User-Agent": UA})
+            r.raise_for_status()
+            resources = r.json().get("result", {}).get("resources", [])
         except Exception as e:  # noqa: BLE001
             log.warning("catalog lookup failed for %s: %s", pkg, e)
             continue
-        for res in j.get("result", {}).get("resources", []):
+        for res in resources:
             url, name = res.get("url", ""), res.get("name", "")
-            if not url.lower().endswith(".csv") or "clia" in url.lower():
-                continue
             m = re.search(r"(\d{4}-\d{2}-\d{2})", name)
-            key = m.group(1) if m else (res.get("created") or "")[:10]
-            if best is None or key > best[0]:
-                best = (key, url)
-    if not best:
-        raise RuntimeError("could not find a Provider of Services CSV; set pos_csv_url in config/analysis.yml")
-    return best[1], best[0]
+            if "data-api/v1/dataset/" in url and m and (best is None or m.group(1) > best[0]):
+                best = (m.group(1), url.replace("http://", "https://"))
+    if best:
+        return best[1], best[0]
+    log.warning("catalog lookup gave nothing; using pos_api_fallback from config/analysis.yml")
+    return c["pos_api_fallback"], "fallback"
+
+
+def _pos_rows(url: str) -> pd.DataFrame:
+    """Page through the CMS data API (5,000 rows per request), hospitals only (category 01)."""
+    rows, offset, size = [], 0, 5000
+    use_filter = True
+    while True:
+        params = {"size": size, "offset": offset}
+        if use_filter:
+            params["filter[PRVDR_CTGRY_CD]"] = "01"
+        for attempt in range(1, 5):
+            try:
+                r = requests.get(url, params=params, timeout=300, headers={"User-Agent": UA})
+                r.raise_for_status()
+                batch = r.json()
+                break
+            except Exception as e:  # noqa: BLE001
+                log.warning("POS request failed (%s/4): %s", attempt, e)
+                import time
+                time.sleep(15 * attempt)
+        else:
+            raise RuntimeError(f"CMS data API failed: {url}")
+        if offset == 0 and use_filter and not batch:
+            log.warning("filter returned nothing; reading all providers")
+            use_filter = False
+            continue
+        rows += batch
+        offset += len(batch)
+        if len(batch) < size:
+            break
+    log.info("POS: %s rows", f"{len(rows):,}")
+    return pd.DataFrame(rows, dtype=str)
 
 
 def pos_hospitals() -> pd.DataFrame:
@@ -203,16 +255,23 @@ def pos_hospitals() -> pd.DataFrame:
     p = _cache("pos_hospitals.parquet")
     if p.exists():
         return pd.read_parquet(p)
-    url, when = _pos_url()
-    log.info("Provider of Services file (%s): %s", when, url)
-    r = requests.get(url, timeout=900, headers={"User-Agent": UA})
-    r.raise_for_status()
-    raw = pd.read_csv(io.BytesIO(r.content), dtype=str, encoding_errors="replace", low_memory=False)
+    c = acfg()
+    if c.get("pos_csv_url"):
+        url, when = c["pos_csv_url"], "configured CSV"
+        r = requests.get(url, timeout=900, headers={"User-Agent": UA})
+        r.raise_for_status()
+        raw = pd.read_csv(io.BytesIO(r.content), dtype=str, encoding_errors="replace", low_memory=False)
+    else:
+        url, when = _pos_api_url()
+        log.info("Provider of Services file (%s): %s", when, url)
+        raw = _pos_rows(url)
     raw.columns = [c.strip().upper() for c in raw.columns]
     out = pd.DataFrame()
     for k, opts in POS_ALIASES.items():
         col = next((o for o in opts if o in raw.columns), None)
-        out[k] = raw[col].str.strip() if col else None
+        out[k] = raw[col].astype(str).str.strip() if col else None
+    if out["ccn"].isna().all():
+        raise RuntimeError(f"unexpected POS columns: {list(raw.columns)[:15]}")
     out = out[out["category"].str.lstrip("0") == "1"].copy()
     for k in ("term_date", "start_date"):
         out[k] = pd.to_datetime(out[k], format="%Y%m%d", errors="coerce")
@@ -221,9 +280,9 @@ def pos_hospitals() -> pd.DataFrame:
     out["subtype"] = out["subtype"].str.zfill(2)
     out["zip"] = out["zip"].str[:5]
     out["active"] = out["term_code"].fillna("").str.zfill(2) == "00"
-    out.attrs["source"] = url
     out.to_parquet(p, index=False)
     (_cache("pos_source.txt")).write_text(f"{when}\n{url}\n")
+    log.info("POS hospitals: %s (%s active)", len(out), int(out["active"].sum()))
     return out
 
 
