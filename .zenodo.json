@@ -1,0 +1,47 @@
+{
+  "upload_type": "software",
+  "title": "Hospital Access: drive-time service areas for US hospitals (code), v0.2 Michigan pilot",
+  "description": "Free, automated pipeline that computes car drive times (OpenStreetMap + OSRM, H3 resolution-8 grid) from every populated place to every reachable hospital, builds overlapping 10–120 minute service areas, publishes them on an interactive map (https://nareshkhanal.com.np/hospital-access/), and produces the manuscript analyses (validation against OpenTimes, sensitivity, equity, E2SFCA capacity, hospital closures). Runs on GitHub Actions. Pilot: Michigan, including border hospitals of neighbouring states. Extends the market-coverage method of Khanal et al. (2026), Journal of Forestry. The data products are archived separately under ODbL: https://doi.org/10.5281/zenodo.25108663. Not for emergency use.",
+  "creators": [
+    {
+      "name": "Khanal, Naresh",
+      "affiliation": "School of Forest Resources, University of Maine"
+    }
+  ],
+  "license": "MIT",
+  "version": "v0.2.0",
+  "language": "eng",
+  "keywords": [
+    "hospital access",
+    "drive time",
+    "service area",
+    "spatial accessibility",
+    "E2SFCA",
+    "rural health",
+    "hospital closures",
+    "OpenStreetMap",
+    "OSRM",
+    "H3",
+    "GitHub Actions",
+    "Michigan"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.5281/zenodo.25108663",
+      "relation": "isSupplementedBy",
+      "resource_type": "dataset",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1007/s44392-026-00107-7",
+      "relation": "references",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "https://nareshkhanal.com.np/hospital-access/",
+      "relation": "isDocumentedBy",
+      "scheme": "url"
+    }
+  ]
+}
