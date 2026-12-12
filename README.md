@@ -1,5 +1,7 @@
 # Hospital Access: drive-time service areas for every US hospital
 
+[![Data DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25108663.svg)](https://doi.org/10.5281/zenodo.25108663)
+
 **Status: pilot (Michigan).** This repository tests whether the method and the free, automated
 workflow work before the project expands state by state to the conterminous United States.
 
@@ -186,6 +188,9 @@ emergency department is open or on diversion. **In an emergency, call 911.**
 ## Citation
 
 See [CITATION.cff](CITATION.cff). Please also cite the Michigan paper above when you use the method.
+
+- **Data (Michigan, v0.2, ODbL):** Khanal, N. (2026). *Hospital drive-time service areas and access statistics for Michigan, USA*, v0.2. Zenodo. https://doi.org/10.5281/zenodo.25108663
+- **Code (MIT):** archived on Zenodo from each GitHub release (DOI added after the v0.2.0 release).
 
 ## Contact
 

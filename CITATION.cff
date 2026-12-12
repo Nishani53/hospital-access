@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "If you use this dataset or code, please cite it as below, and cite the Michigan market-coverage paper the method builds on."
 title: "Hospital Access: drive-time service areas for US hospitals (pilot: Michigan)"
-version: v0.1-pilot
-date-released: 2026-12-10
+version: v0.2.0
+date-released: 2026-12-11
 type: software
 license: MIT
 repository-code: "https://github.com/Nishani53/hospital-access"
@@ -11,6 +11,10 @@ authors:
   - family-names: Khanal
     given-names: Naresh
     affiliation: "School of Forest Resources, University of Maine"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25108663"
+    description: "Data products (Michigan, v0.2), ODbL"
 keywords:
   - hospital access
   - service areas
